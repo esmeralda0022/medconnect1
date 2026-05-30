@@ -71,9 +71,30 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Role-based access control (full implementation in Sprint 2)
-  // ROLE_ROUTES used here to silence unused variable — will be wired to DB role check
-  void ROLE_ROUTES;
+  // Role-based access control — enforce role restrictions on protected routes
+  const matchedRoute = Object.keys(ROLE_ROUTES).find(
+    (route) => pathname === route || pathname.startsWith(route + "/")
+  );
+
+  if (matchedRoute) {
+    const allowedRoles = ROLE_ROUTES[matchedRoute];
+
+    // Use service role to look up DB role (bypass RLS)
+    const { data: dbUser } = await supabase
+      .from("User")
+      .select("role")
+      .eq("supabaseId", user.id)
+      .single();
+
+    const userRole = dbUser?.role as string | undefined;
+
+    if (!userRole || !allowedRoles.includes(userRole)) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("redirect", pathname);
+      loginUrl.searchParams.set("error", "forbidden");
+      return NextResponse.redirect(loginUrl);
+    }
+  }
 
   return supabaseResponse;
 }

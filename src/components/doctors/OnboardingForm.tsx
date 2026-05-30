@@ -11,9 +11,9 @@ const OnboardingSchema = z.object({
   registrationNumber: z.string().min(4, "Registration number is required"),
   specializations: z.array(z.string()).min(1, "Choose at least one specialization"),
   qualifications: z.array(z.string()).min(1, "Choose at least one qualification"),
-  experience: z.preprocess((val) => Number(val), z.number().min(0)),
+  experience: z.coerce.number().min(0),
   about: z.string().min(50, "At least 50 characters requested for AI matching"),
-  consultationFee: z.preprocess((val) => Number(val), z.number().min(0)),
+  consultationFee: z.coerce.number().min(0),
   city: z.string().min(2),
   languages: z.array(z.string()).min(1),
 });

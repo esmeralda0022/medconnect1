@@ -45,3 +45,8 @@ yarn-debug.log*
 # Testing
 coverage/
 .playwright/
+
+# Agents
+*.agents
+*.agent
+*.github
