@@ -1,0 +1,50 @@
+# MedConnect
+> AI-powered doctor discovery and appointment booking platform for India. Zero-cost MVP built on Next.js 15, Supabase, and multi-model AI cascade.
+
+## Core Files
+- [src/app/page.tsx]: Landing page with symptom search
+- [src/app/layout.tsx]: Root layout
+- [src/app/api/]: All API route handlers
+- [src/components/]: React components (landing, dashboards, booking)
+- [src/lib/types.ts]: TypeScript interfaces for all entities
+- [src/lib/store.ts]: Zustand state management
+- [src/lib/db.ts]: Prisma client singleton
+- [prisma/schema.prisma]: Database schema (User, DoctorProfile, Appointment, etc.)
+
+## Key Concepts
+
+- **Multi-Model AI Cascade**: Gemini 2.0 Flash → Gemini 1.5 Flash → Groq Llama 3.3 70B with Redis caching (70% hit rate)
+- **Role-Based Access**: 7 roles (PATIENT, DOCTOR, HOSPITAL, ADMIN, SUPER_ADMIN, AUDITOR, MARKETING) with Supabase RLS
+- **Symptom Analysis**: Natural language → Zod-validated structured output (urgency, specializations, redFlags)
+- **Doctor Matching**: Composite score from specialization relevance, rating, proximity, availability, price
+- **Slot Management**: Recurring slots with buffer times, real-time availability via Supabase Realtime
+- **WhatsApp Booking**: Full conversational flow via Meta Cloud API v21.0
+
+## API Routes
+- POST /api/ai/symptoms — AI symptom analysis (public)
+- GET /api/doctors — Search/list doctors
+- POST /api/appointments — Book appointment
+- GET/POST /api/slots — Slot management
+- GET/POST /api/reviews — Review system
+- POST /api/auth/login — Authentication
+- GET /api/dashboard — Role-based analytics
+- POST /api/seed — Test data seeding
+
+## Tech Stack
+- Next.js 16, TypeScript, Bun
+- Prisma ORM (SQLite dev / Supabase PostgreSQL prod)
+- Supabase (Auth, Storage, Realtime, Edge Functions)
+- Vercel AI SDK 4.0 + Zod (structured AI output)
+- shadcn/ui + Tailwind CSS 4 + Framer Motion
+- Zustand + TanStack React Query
+- Upstash Redis (AI response caching)
+
+## Documentation
+- [docs/README.md]: Project overview and quick start
+- [docs/architecture.md]: System design and diagrams
+- [docs/database.md]: Schema, indexes, RLS policies
+- [docs/api-reference.md]: All endpoints documented
+- [docs/ai-engine.md]: AI cascade, caching, embeddings
+- [docs/deployment.md]: Zero-cost deployment guide
+- [docs/contributing.md]: Dev setup and coding standards
+- [docs/adrs/]: Architecture Decision Records

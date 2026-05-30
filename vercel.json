@@ -1,0 +1,9 @@
+{
+  "buildCommand": "npx prisma generate && npm run build",
+  "installCommand": "npm ci",
+  "framework": "nextjs",
+  "regions": ["bom1"],
+  "env": {
+    "DB_PROVIDER": "postgresql"
+  }
+}
