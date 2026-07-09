@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
+import { getAuthUserFromRequest } from "@/lib/auth";
 
 const OnboardingSchema = z.object({
-  registrationNumber: z.string().min(4, "Registration number is required"),
-  specializations: z.array(z.string()).min(1, "Choose at least one specialization"),
-  qualifications: z.array(z.string()).min(1, "Choose at least one qualification"),
+  registrationNumber: z.string().min(4),
+  specializations: z.array(z.string()).min(1),
+  qualifications: z.array(z.string()).min(1),
   experience: z.number().min(0),
-  about: z.string().min(50, "About info should be at least 50 characters"),
+  about: z.string().min(50),
   consultationFee: z.number().min(0),
   city: z.string().min(2),
   languages: z.array(z.string()).min(1),
@@ -16,62 +16,24 @@ const OnboardingSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user: supabaseUser } } = await supabase.auth.getUser();
+    const authUser = getAuthUserFromRequest(request);
+    if (!authUser) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    if (!supabaseUser) {
-      return NextResponse.json({ error: "Unauthorized", code: "UNAUTHORIZED" }, { status: 401 });
-    }
-
-    const body = await request.json();
-    const parsed = OnboardingSchema.safeParse(body);
-
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid data", details: parsed.error.format() }, { status: 400 });
-    }
+    const parsed = OnboardingSchema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: "Invalid data", details: parsed.error.format() }, { status: 400 });
 
     const data = parsed.data;
+    if (authUser.role !== "DOCTOR") return NextResponse.json({ error: "Only doctors can complete onboarding" }, { status: 403 });
 
-    // Get the User record from the DB
-    const user = await db.user.findUnique({
-      where: { supabaseId: supabaseUser.id },
+    const profile = await db.doctorProfile.upsert({
+      where: { userId: authUser.userId },
+      update: { registrationNumber: data.registrationNumber, specializations: data.specializations, qualifications: data.qualifications, experience: data.experience, about: data.about, consultationFee: data.consultationFee, city: data.city, languages: data.languages, isAvailable: true },
+      create: { userId: authUser.userId, registrationNumber: data.registrationNumber, specializations: data.specializations, qualifications: data.qualifications, experience: data.experience, about: data.about, consultationFee: data.consultationFee, city: data.city, languages: data.languages, isAvailable: true },
     });
 
-    if (!user || user.role !== "DOCTOR") {
-      return NextResponse.json({ error: "Only doctors can complete onboarding" }, { status: 403 });
-    }
-
-    // Upsert or Create Doctor Profile
-    const doctorProfile = await db.doctorProfile.upsert({
-      where: { userId: user.id },
-      update: {
-        registrationNumber: data.registrationNumber,
-        specializations: JSON.stringify(data.specializations),
-        qualifications: JSON.stringify(data.qualifications),
-        experience: data.experience,
-        about: data.about,
-        consultationFee: data.consultationFee,
-        city: data.city,
-        languages: JSON.stringify(data.languages),
-        isAvailable: true,
-      },
-      create: {
-        userId: user.id,
-        registrationNumber: data.registrationNumber,
-        specializations: JSON.stringify(data.specializations),
-        qualifications: JSON.stringify(data.qualifications),
-        experience: data.experience,
-        about: data.about,
-        consultationFee: data.consultationFee,
-        city: data.city,
-        languages: JSON.stringify(data.languages),
-        isAvailable: true,
-      },
-    });
-
-    return NextResponse.json({ data: doctorProfile }, { status: 200 });
+    return NextResponse.json({ data: profile });
   } catch (error) {
     console.error("[POST /api/doctors/profile]", error);
-    return NextResponse.json({ error: "Failed to update profile", code: "INTERNAL_ERROR" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update profile" }, { status: 500 });
   }
 }

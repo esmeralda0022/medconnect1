@@ -6,7 +6,6 @@ export type { Role };
 
 export interface AuthUser {
   id: string;
-  supabaseId: string;
   email?: string;
   phone?: string;
   name: string;

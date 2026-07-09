@@ -1,65 +1,90 @@
 import { NextRequest, NextResponse } from "next/server";
 import Razorpay from "razorpay";
+import { z } from "zod";
 import { db } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
+import { getAuthUserFromRequest } from "@/lib/auth";
 
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID || "rzp_test_mock",
-  key_secret: process.env.RAZORPAY_KEY_SECRET || "mock_secret",
+const CreateOrderSchema = z.object({
+  doctorId: z.string().min(1),
+  slotId: z.string().min(1),
+  type: z.enum(["IN_PERSON", "VIDEO", "PHONE"]).default("IN_PERSON"),
 });
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user: supabaseUser } } = await supabase.auth.getUser();
-
-    if (!supabaseUser) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const authUser = getAuthUserFromRequest(request);
+    if (!authUser) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (authUser.role !== "PATIENT") {
+      return NextResponse.json({ error: "Only patients can initiate payments" }, { status: 403 });
     }
 
-    const { doctorId, slotId, type } = await request.json();
+    const parsed = CreateOrderSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid payment request" }, { status: 400 });
+    }
 
-    // 1. Fetch doctor's fee
-    const doctor = await db.doctorProfile.findUnique({
-      where: { id: doctorId },
+    const { doctorId, slotId, type } = parsed.data;
+    const [doctor, slot] = await Promise.all([
+      db.doctorProfile.findUnique({
+        where: { id: doctorId },
+        include: { user: { select: { name: true } } },
+      }),
+      db.doctorSlot.findUnique({ where: { id: slotId } }),
+    ]);
+
+    if (!doctor) return NextResponse.json({ error: "Doctor not found" }, { status: 404 });
+    if (!slot) return NextResponse.json({ error: "Slot not found" }, { status: 404 });
+    if (slot.doctorId !== doctorId) {
+      return NextResponse.json({ error: "Slot does not belong to this doctor" }, { status: 400 });
+    }
+    if (!slot.isAvailable || slot.isBlocked) {
+      return NextResponse.json({ error: "This slot is no longer available" }, { status: 409 });
+    }
+
+    const razorpayKeyId = process.env.RAZORPAY_KEY_ID;
+    const razorpayKeySecret = process.env.RAZORPAY_KEY_SECRET;
+
+    if (!razorpayKeyId || !razorpayKeySecret) {
+      return NextResponse.json(
+        { error: "Razorpay test keys are not configured on the server" },
+        { status: 500 }
+      );
+    }
+
+    const razorpay = new Razorpay({
+      key_id: razorpayKeyId,
+      key_secret: razorpayKeySecret,
     });
 
-    if (!doctor) {
-      return NextResponse.json({ error: "Doctor not found" }, { status: 404 });
-    }
+    const fee =
+      type === "VIDEO" && doctor.videoConsultFee
+        ? doctor.videoConsultFee
+        : doctor.consultationFee;
 
-    const amount = type === "VIDEO" && doctor.videoConsultFee 
-      ? doctor.videoConsultFee 
-      : doctor.consultationFee;
-
-    // 2. Create Razorpay order
-    const options = {
-      amount: amount * 100, // Amount in paise (INR sub-unit)
+    const order = await razorpay.orders.create({
+      amount: Math.round(fee * 100),
       currency: "INR",
-      receipt: `receipt_${slotId}`,
+      receipt: `receipt_${slotId}_${Date.now()}`,
       notes: {
         doctorId,
         slotId,
-        patientId: supabaseUser.id,
+        patientId: authUser.userId,
+        appointmentType: type,
       },
-    };
+    });
 
-    const order = await razorpay.orders.create(options);
-
-    return NextResponse.json({ 
+    return NextResponse.json({
       data: {
         orderId: order.id,
         amount: order.amount,
         currency: order.currency,
-        key: process.env.RAZORPAY_KEY_ID || "rzp_test_mock",
-      } 
-    }, { status: 200 });
-
+        key: razorpayKeyId,
+        doctorName: doctor.user.name,
+        fee,
+      },
+    });
   } catch (error) {
     console.error("[POST /api/payments/create-order]", error);
-    return NextResponse.json(
-      { error: "Payment initiation failed", code: "PAYMENT_ERROR" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Payment initiation failed" }, { status: 500 });
   }
 }

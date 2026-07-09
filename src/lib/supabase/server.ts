@@ -1,27 +1,5 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { cookies } from "next/headers";
-
+// Supabase removed — this file is kept as a stub to avoid broken imports during migration.
+// All auth is now handled via JWT + Neon DB. See src/lib/auth.ts
 export async function createClient() {
-  const cookieStore = await cookies();
-
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            );
-          } catch {
-            // Called from Server Component — safe to ignore
-          }
-        },
-      },
-    }
-  );
+  throw new Error("Supabase has been removed. Use getAuthUserFromRequest() from @/lib/auth instead.");
 }

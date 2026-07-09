@@ -20,7 +20,7 @@ interface Slot {
   isAvailable: boolean;
 }
 
-export default function SlotManager() {
+export default function SlotManager({ doctorId: _doctorId }: { doctorId?: string }) {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);

@@ -1,133 +1,114 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useState, useEffect } from "react";
-import PhoneAuthForm from "@/components/auth/PhoneAuthForm";
-import SocialAuth from "@/components/auth/SocialAuth";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 
 const ROLES = [
-  { id: "PATIENT", title: "Patient", icon: "🧑‍⚕️", color: "#29a3f5" },
-  { id: "DOCTOR", title: "Doctor", icon: "👨‍⚕️", color: "#a78bfa" },
-  { id: "HOSPITAL", title: "Hospital", icon: "🏥", color: "#34d399" },
+  {
+    id: "patient",
+    title: "Patient",
+    icon: "🧑‍⚕️",
+    color: "#29a3f5",
+    border: "rgba(41,163,245,0.3)",
+    bg: "rgba(41,163,245,0.08)",
+    desc: "Book appointments, manage your health records & consult doctors",
+    perks: ["Free to join", "Book in 60 seconds", "AI symptom checker", "Health Vault"],
+  },
+  {
+    id: "doctor",
+    title: "Doctor",
+    icon: "👨‍⚕️",
+    color: "#a78bfa",
+    border: "rgba(167,139,250,0.3)",
+    bg: "rgba(167,139,250,0.08)",
+    desc: "Grow your practice with smart appointment management & video consults",
+    perks: ["Verified badge", "Online scheduling", "Video consultations", "Analytics dashboard"],
+  },
+  {
+    id: "hospital",
+    title: "Hospital",
+    icon: "🏥",
+    color: "#34d399",
+    border: "rgba(52,211,153,0.3)",
+    bg: "rgba(52,211,153,0.08)",
+    desc: "Manage your facility, onboard doctors & streamline patient care",
+    perks: ["Multi-doctor management", "Facility profile", "Patient routing", "Priority support"],
+  },
 ];
 
-export default function RegisterPage() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const initialRole = searchParams.get("role")?.toUpperCase() || "PATIENT";
-  const [selectedRole, setSelectedRole] = useState(initialRole);
-
-  useEffect(() => {
-    setSelectedRole(initialRole);
-  }, [initialRole]);
-
-  const handleSuccess = () => {
-    const dashboard = selectedRole.toLowerCase();
-    router.push(`/dashboard/${dashboard}`);
-    router.refresh();
-  };
-
+export default function RegisterLandingPage() {
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "2rem",
-        backgroundColor: "#0a0f1e",
-        background: "radial-gradient(circle at top right, rgba(41,163,245,0.08), transparent), radial-gradient(circle at bottom left, rgba(167,139,250,0.05), transparent)",
-      }}
-    >
+    <main style={{
+      minHeight: "100vh", display: "flex", alignItems: "center",
+      justifyContent: "center", padding: "2rem", backgroundColor: "#0a0f1e",
+      background: "radial-gradient(circle at top right, rgba(41,163,245,0.08), transparent), radial-gradient(circle at bottom left, rgba(167,139,250,0.05), transparent)",
+    }}>
       <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        style={{
-          width: "100%",
-          maxWidth: "480px",
-          padding: "3rem",
-          background: "rgba(17, 24, 39, 0.8)",
-          backdropFilter: "blur(24px)",
-          border: "1px solid rgba(255,255,255,0.08)",
-          borderRadius: "2rem",
-          boxShadow: "0 25px 50px -12px rgba(0,0,0,0.5)",
-          textAlign: "center",
-        }}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        style={{ width: "100%", maxWidth: "600px", textAlign: "center" }}
       >
+        {/* Header */}
         <div style={{ marginBottom: "2.5rem" }}>
-          <h1 style={{ fontSize: "2rem", fontWeight: 800, color: "white", letterSpacing: "-0.03em" }}>
+          <Link href="/" style={{ textDecoration: "none" }}>
+            <span style={{ fontSize: "2.5rem" }}>🩺</span>
+          </Link>
+          <h1 style={{ fontSize: "1.9rem", fontWeight: 800, color: "white", marginTop: "0.75rem" }}>
             Join MedConnect
           </h1>
-          <p style={{ color: "#94a3b8", marginTop: "0.5rem" }}>
-            Experience the future of healthcare
+          <p style={{ color: "#94a3b8", marginTop: "0.5rem", fontSize: "0.95rem" }}>
+            Choose how you want to use MedConnect
           </p>
         </div>
 
-        {/* Role Selection */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr 1fr",
-            gap: "0.75rem",
-            marginBottom: "2rem",
-          }}
-        >
-          {ROLES.map((role) => (
-            <button
+        {/* Role Cards */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          {ROLES.map((role, i) => (
+            <motion.div
               key={role.id}
-              onClick={() => setSelectedRole(role.id)}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "0.5rem",
-                padding: "0.75rem",
-                background:
-                  selectedRole === role.id ? `${role.color}18` : "rgba(255,255,255,0.04)",
-                border:
-                  selectedRole === role.id
-                    ? `1px solid ${role.color}80`
-                    : "1px solid rgba(255,255,255,0.06)",
-                borderRadius: "1rem",
-                color: selectedRole === role.id ? "white" : "#64748b",
-                cursor: "pointer",
-                transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
-              }}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: i * 0.08 }}
             >
-              <span style={{ fontSize: "1.5rem" }}>{role.icon}</span>
-              <span style={{ fontSize: "0.75rem", fontWeight: 700 }}>{role.title}</span>
-            </button>
+              <Link href={`/register/${role.id}`} style={{ textDecoration: "none" }}>
+                <div
+                  style={{
+                    padding: "1.25rem 1.5rem",
+                    background: role.bg, border: `1px solid ${role.border}`,
+                    borderRadius: "1.25rem", cursor: "pointer", transition: "all 0.2s",
+                    textAlign: "left",
+                  }}
+                  onMouseEnter={(e) => { const el = e.currentTarget as HTMLDivElement; el.style.transform = "translateY(-2px)"; el.style.boxShadow = `0 8px 24px ${role.color}20`; }}
+                  onMouseLeave={(e) => { const el = e.currentTarget as HTMLDivElement; el.style.transform = ""; el.style.boxShadow = ""; }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "0.75rem" }}>
+                    <div style={{ width: "48px", height: "48px", borderRadius: "0.875rem", background: `${role.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", flexShrink: 0 }}>
+                      {role.icon}
+                    </div>
+                    <div>
+                      <p style={{ color: "white", fontWeight: 700, fontSize: "1rem" }}>{role.title}</p>
+                      <p style={{ color: "#64748b", fontSize: "0.8rem" }}>{role.desc}</p>
+                    </div>
+                    <div style={{ marginLeft: "auto", color: role.color, fontSize: "1.2rem" }}>→</div>
+                  </div>
+                  <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                    {role.perks.map((perk) => (
+                      <span key={perk} style={{ fontSize: "0.72rem", padding: "0.2rem 0.6rem", background: `${role.color}15`, color: role.color, borderRadius: "999px", fontWeight: 600 }}>
+                        ✓ {perk}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </Link>
+            </motion.div>
           ))}
         </div>
 
-        <PhoneAuthForm role={selectedRole} onSuccess={handleSuccess} />
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "1rem",
-            margin: "1.5rem 0",
-            color: "#475569",
-            fontSize: "0.8rem",
-          }}
-        >
-          <div style={{ flex: 1, height: "1px", background: "rgba(255,255,255,0.06)" }} />
-          <span>OR</span>
-          <div style={{ flex: 1, height: "1px", background: "rgba(255,255,255,0.06)" }} />
-        </div>
-
-        <SocialAuth />
-
         <p style={{ marginTop: "2rem", fontSize: "0.85rem", color: "#64748b" }}>
           Already have an account?{" "}
-          <a
-            href="/login"
-            style={{ color: "#29a3f5", textDecoration: "none", fontWeight: 600 }}
-          >
-            Log in
-          </a>
+          <Link href="/login" style={{ color: "#29a3f5", textDecoration: "none", fontWeight: 600 }}>
+            Sign in
+          </Link>
         </p>
       </motion.div>
     </main>

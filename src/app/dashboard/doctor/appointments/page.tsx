@@ -118,7 +118,6 @@ export default function DoctorAppointmentsPage() {
           Review, confirm, and complete patient appointments.
         </p>
       </div>
-
       {/* Stats Strip */}
       <div style={{ display: "flex", gap: "1rem", marginBottom: "2rem", flexWrap: "wrap" }}>
         {Object.entries(STATUS_STYLES).map(([status, style]) => (
@@ -339,7 +338,20 @@ export default function DoctorAppointmentsPage() {
                         border: "1px solid rgba(167,139,250,0.25)",
                       }}
                     >
-                      View Record
+                      View / Edit Record
+                    </Link>
+                  )}
+                  {!isTerminal && (
+                    <Link
+                      href={`/consultation/encounter/${app.id}`}
+                      style={{
+                        padding: "0.5rem 1rem", borderRadius: "0.75rem",
+                        background: "rgba(52,211,153,0.08)", color: "#34d399",
+                        fontSize: "0.8rem", fontWeight: 700, textDecoration: "none",
+                        border: "1px solid rgba(52,211,153,0.2)",
+                      }}
+                    >
+                      Write Record
                     </Link>
                   )}
                 </div>

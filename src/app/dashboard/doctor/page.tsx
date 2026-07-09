@@ -1,44 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { 
-  Users, 
-  Calendar, 
-  Clock, 
-  DollarSign, 
-  TrendingUp, 
-  ChevronRight,
-  Stethoscope,
-  Loader2,
-  ArrowRight,
-  CheckCircle
-} from "lucide-react";
+import { Calendar, Loader2, ArrowRight, CheckCircle, Stethoscope, TrendingUp, ChevronRight, LogOut, Home, Video } from "lucide-react";
+import Link from "next/link";
 import PracticeAnalytics from "@/components/dashboard/PracticeAnalytics";
 
 export default function DoctorDashboardPage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser]               = useState<any>(null);
   const [appointments, setAppointments] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading]         = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const supabase = createClient();
-        const { data: { user: supabaseUser } } = await supabase.auth.getUser();
-        if (!supabaseUser) return (window.location.href = "/login");
+        const userRes = await fetch("/api/user/profile", { credentials: "include" });
+        if (userRes.status === 401) { setLoading(false); window.location.href = "/login/doctor"; return; }
+        if (!userRes.ok) { setLoading(false); return; }
+        setUser((await userRes.json()).data);
 
-        const res = await fetch(`/api/appointments?doctorId=${supabaseUser.id}`); // This API needs to exist or be handled
-        // For now, let's assume we fetch the user profile and appointments in one go or separate
-        const userRes = await fetch("/api/user/profile"); // We might need this API
-        const userData = await userRes.json();
-        setUser(userData.data);
-        
-        const apptRes = await fetch("/api/appointments/doctor"); // Let's create this
-        const apptData = await apptRes.json();
-        setAppointments(apptData.data);
+        const apptRes = await fetch("/api/appointments/doctor", { credentials: "include" });
+        if (apptRes.ok) setAppointments((await apptRes.json()).data || []);
       } catch (err) {
-        console.error("Dashboard hit a snag", err);
+        console.error("Doctor dashboard error:", err);
       } finally {
         setLoading(false);
       }
@@ -46,125 +29,146 @@ export default function DoctorDashboardPage() {
     fetchData();
   }, []);
 
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/login";
+  };
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#0f172a]">
-        <Loader2 size={40} className="animate-spin text-blue-500" />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: "#0a0f1e" }}>
+        <Loader2 size={40} className="animate-spin" style={{ color: "#a78bfa" }} />
       </div>
     );
   }
 
   if (!user) return null;
 
+  const hasProfile = !!user?.doctorProfile;
+
   return (
-    <div className="p-8 max-w-[1400px] mx-auto space-y-12">
-      {/* Header */}
-      <div className="flex justify-between items-end">
-        <div>
-          <h1 className="text-4xl font-extrabold text-white tracking-tight">
-            Welcome back, <span className="gradient-text">Dr. {user.name}</span>
-          </h1>
-          <p className="text-slate-400 mt-2 text-lg">
-            Here is what is happening with your practice today.
-          </p>
+    <div style={{ minHeight: "100vh", background: "#0a0f1e" }}>
+      {/* Navbar */}
+      <nav style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(10,15,30,0.95)", backdropFilter: "blur(12px)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "0 2rem", height: "64px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <span style={{ fontSize: "1.4rem" }}>🩺</span>
+          <span style={{ fontWeight: 800, fontSize: "1.1rem", color: "white" }}>MedConnect</span>
+          <span style={{ marginLeft: "0.5rem", fontSize: "0.7rem", fontWeight: 700, padding: "0.2rem 0.6rem", background: "rgba(167,139,250,0.15)", color: "#a78bfa", borderRadius: "999px", border: "1px solid rgba(167,139,250,0.3)" }}>DOCTOR</span>
         </div>
-        <div className="flex gap-4">
-          <button className="px-6 py-2 bg-white/5 hover:bg-white/10 text-white rounded-xl transition-all font-semibold flex items-center gap-2 border border-white/5">
-            Export Report
+        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+          <Link href="/" style={{ color: "#94a3b8", textDecoration: "none", display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.85rem" }}><Home size={15} /> Home</Link>
+          <Link href="/dashboard/doctor/patients" style={{ color: "#94a3b8", textDecoration: "none", fontSize: "0.85rem" }}>Patients</Link>
+          <Link href="/dashboard/doctor/appointments" style={{ color: "#94a3b8", textDecoration: "none", fontSize: "0.85rem" }}>Appointments</Link>
+          <Link href="/dashboard/doctor/slots" style={{ color: "#94a3b8", textDecoration: "none", fontSize: "0.85rem" }}>Slots</Link>
+          <button onClick={handleLogout} style={{ display: "flex", alignItems: "center", gap: "0.4rem", background: "rgba(239,68,68,0.1)", color: "#ef4444", border: "1px solid rgba(239,68,68,0.2)", borderRadius: "0.6rem", padding: "0.4rem 0.9rem", cursor: "pointer", fontSize: "0.85rem", fontWeight: 600 }}>
+            <LogOut size={14} /> Logout
           </button>
-          <a href="/dashboard/doctor/appointments" className="px-6 py-2 bg-white/5 hover:bg-white/10 text-white rounded-xl transition-all font-semibold flex items-center gap-2 border border-white/5 no-underline" style={{ borderColor: 'rgba(167,139,250,0.3)', color: '#a78bfa' }}>
-            <Calendar size={18} /> Appointments
-          </a>
-          <a href="/dashboard/doctor/slots" className="px-6 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition-all font-semibold flex items-center gap-2 no-underline shadow-lg shadow-blue-500/20">
-            Manage Slots <ArrowRight size={18} />
-          </a>
         </div>
-      </div>
+      </nav>
 
-      {/* Analytics Section */}
-      <PracticeAnalytics />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Recent Appointments */}
-        <div className="lg:col-span-2 card p-8">
-          <div className="flex justify-between items-center mb-8">
-            <h3 className="text-xl font-bold text-white">Upcoming Appointments</h3>
-            <button className="text-blue-400 font-bold hover:text-blue-300 transition-colors">
-              View All
-            </button>
+      <div style={{ padding: "2rem", maxWidth: "1400px", margin: "0 auto" }}>
+        <div style={{ marginBottom: "2.5rem", display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "1rem" }}>
+          <div>
+            <h1 style={{ fontSize: "2rem", fontWeight: 800, color: "white" }}>Welcome, <span style={{ color: "#a78bfa" }}>Dr. {user.name}</span> 👋</h1>
+            <p style={{ color: "#94a3b8", marginTop: "0.25rem" }}>Here&apos;s what&apos;s happening with your practice today.</p>
           </div>
-          
-          <div className="space-y-4">
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+            {!hasProfile && (
+              <Link href="/dashboard/doctor/onboarding" style={{ padding: "0.65rem 1.25rem", background: "rgba(245,158,11,0.15)", color: "#f59e0b", border: "1px solid rgba(245,158,11,0.3)", borderRadius: "0.75rem", textDecoration: "none", fontWeight: 700, fontSize: "0.85rem" }}>
+                ⚠️ Complete Profile
+              </Link>
+            )}
+            <Link href="/dashboard/doctor/appointments" style={{ padding: "0.65rem 1.25rem", background: "rgba(167,139,250,0.1)", color: "#a78bfa", border: "1px solid rgba(167,139,250,0.2)", borderRadius: "0.75rem", textDecoration: "none", fontWeight: 600, fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+              <Calendar size={15} /> Appointments
+            </Link>
+            <Link href="/dashboard/doctor/slots" style={{ padding: "0.65rem 1.25rem", background: "linear-gradient(135deg,#a78bfa,#7c3aed)", color: "white", borderRadius: "0.75rem", textDecoration: "none", fontWeight: 600, fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+              Manage Slots <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+
+        {!hasProfile && (
+          <div style={{ padding: "1.5rem 2rem", background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: "1.25rem", marginBottom: "2rem", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
+            <div>
+              <h3 style={{ color: "#f59e0b", fontWeight: 700, marginBottom: "0.25rem" }}>Complete your doctor profile</h3>
+              <p style={{ color: "#94a3b8", fontSize: "0.9rem" }}>Add your specializations, qualifications and availability to start receiving appointments.</p>
+            </div>
+            <Link href="/dashboard/doctor/onboarding" style={{ padding: "0.65rem 1.5rem", background: "#f59e0b", color: "black", borderRadius: "0.75rem", textDecoration: "none", fontWeight: 700, fontSize: "0.9rem" }}>Set Up Profile →</Link>
+          </div>
+        )}
+
+        <PracticeAnalytics />
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))", gap: "2rem", marginTop: "2rem" }}>
+          <div style={{ padding: "2rem", background: "rgba(17,24,39,0.8)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "1.5rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
+              <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "white" }}>Upcoming Appointments</h3>
+              <Link href="/dashboard/doctor/appointments" style={{ color: "#a78bfa", fontSize: "0.85rem", fontWeight: 600, textDecoration: "none" }}>View All</Link>
+            </div>
             {appointments.length === 0 ? (
-              <div className="text-center py-12 bg-white/2">
-                <p className="text-slate-500">No upcoming appointments.</p>
+              <div style={{ textAlign: "center", padding: "3rem 1rem", color: "#64748b" }}>
+                <Calendar size={32} style={{ margin: "0 auto 1rem", opacity: 0.3 }} />
+                <p style={{ fontSize: "0.9rem" }}>No upcoming appointments.</p>
+                <Link href="/dashboard/doctor/slots" style={{ color: "#a78bfa", textDecoration: "none", fontSize: "0.85rem", fontWeight: 600, display: "inline-block", marginTop: "1rem" }}>Manage availability →</Link>
               </div>
             ) : (
-              appointments.map((app) => (
-                <div key={app.id} className="flex items-center justify-between p-4 bg-white/2 hover:bg-white/5 border border-white/5 rounded-2xl transition-all group">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
-                      {app.patient.avatar ? <img src={app.patient.avatar} className="w-full h-full rounded-full object-cover" /> : "👤"}
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                {appointments.slice(0, 5).map((app: any) => (
+                  <div key={app.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "1rem", background: "rgba(255,255,255,0.03)", borderRadius: "1rem", border: "1px solid rgba(255,255,255,0.05)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                      <div style={{ width: "40px", height: "40px", borderRadius: "0.75rem", background: "rgba(167,139,250,0.1)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.1rem" }}>👤</div>
+                      <div>
+                        <h4 style={{ fontSize: "0.9rem", fontWeight: 700, color: "white" }}>{app.patient?.name || "Patient"}</h4>
+                        <p style={{ fontSize: "0.75rem", color: "#64748b" }}>{app.type} · {app.slot?.startTime}</p>
+                      </div>
                     </div>
-                    <div>
-                      <h4 className="text-white font-bold">{app.patient.name}</h4>
-                      <p className="text-slate-500 text-sm">{app.type} · {app.slot.startTime} - {app.slot.endTime}</p>
+                    <div style={{ display: "flex", gap: "0.5rem" }}>
+                      {app.type === "VIDEO" && (
+                        <Link href={`/consultation/meeting/${app.id}`} style={{ padding: "0.35rem 0.75rem", background: "rgba(41,163,245,0.15)", color: "#29a3f5", borderRadius: "0.5rem", fontSize: "0.75rem", fontWeight: 700, textDecoration: "none", display: "flex", alignItems: "center", gap: "0.3rem" }}><Video size={12} /> Join</Link>
+                      )}
+                      <ChevronRight size={18} style={{ color: "#475569" }} />
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    {app.type === "VIDEO" && app.roomId && (
-                      <a 
-                        href={`/consultation/meeting/${app.id}`} 
-                        className="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-lg no-underline transition-all"
-                      >
-                        Join Call
-                      </a>
-                    )}
-                    <button className="p-2 text-slate-500 hover:text-white transition-colors">
-                      <ChevronRight size={20} />
-                    </button>
-                  </div>
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </div>
-        </div>
 
-        {/* Practice Overview */}
-        <div className="card p-8 h-full">
-          <h3 className="text-xl font-bold text-white mb-8">Practice Overview</h3>
-          <div className="space-y-6">
-             <div className="flex items-center gap-4 group">
-                <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:bg-blue-500/20 transition-all">
-                  <Stethoscope size={24} />
+          <div style={{ padding: "2rem", background: "rgba(17,24,39,0.8)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "1.5rem" }}>
+            <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "white", marginBottom: "1.5rem" }}>Practice Overview</h3>
+            {hasProfile ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+                  <div style={{ padding: "0.6rem", background: "rgba(167,139,250,0.1)", borderRadius: "0.75rem", color: "#a78bfa" }}><Stethoscope size={20} /></div>
+                  <div>
+                    <p style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 600 }}>Specializations</p>
+                    <p style={{ fontSize: "0.9rem", color: "white" }}>{(user.doctorProfile.specializations as string[]).join(", ")}</p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-white font-bold">Specialties</h4>
-                  <p className="text-slate-400 text-sm line-clamp-1">{JSON.parse(user.doctorProfile.specializations).join(", ")}</p>
+                <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+                  <div style={{ padding: "0.6rem", background: "rgba(52,211,153,0.1)", borderRadius: "0.75rem", color: "#34d399" }}><TrendingUp size={20} /></div>
+                  <div>
+                    <p style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 600 }}>Consultation Fee</p>
+                    <p style={{ fontSize: "0.9rem", color: "white" }}>₹{user.doctorProfile.consultationFee}</p>
+                  </div>
                 </div>
-             </div>
-
-             <div className="flex items-center gap-4 group">
-                <div className="w-12 h-12 rounded-2xl bg-green-500/10 flex items-center justify-center text-green-400 group-hover:bg-green-500/20 transition-all">
-                  <TrendingUp size={24} />
+                <div style={{ paddingTop: "1rem", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", background: "rgba(52,211,153,0.05)", padding: "0.6rem 1rem", borderRadius: "0.75rem" }}>
+                    <CheckCircle size={16} style={{ color: "#34d399" }} />
+                    <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#34d399" }}>{user.doctorProfile.isVerified ? "Verified Doctor" : "Verification Pending"}</span>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-white font-bold">Consultation Fee</h4>
-                  <p className="text-slate-400 text-sm">₹{user.doctorProfile.consultationFee}</p>
-                </div>
-             </div>
-
-             <div className="pt-6 border-t border-white/5">
-                <p className="text-slate-500 text-xs uppercase font-bold tracking-widest mb-4">Verification Status</p>
-                <div className="flex items-center gap-2 text-green-400 bg-green-400/5 px-4 py-2 rounded-xl">
-                   <CheckCircle size={16} />
-                   <span className="text-sm font-bold">MCI Verified</span>
-                </div>
-             </div>
+              </div>
+            ) : (
+              <div style={{ textAlign: "center", padding: "2rem", color: "#64748b" }}>
+                <Stethoscope size={36} style={{ margin: "0 auto 1rem", opacity: 0.3 }} />
+                <p style={{ fontSize: "0.9rem", marginBottom: "1rem" }}>Profile not set up yet.</p>
+                <Link href="/dashboard/doctor/onboarding" style={{ padding: "0.6rem 1.25rem", background: "rgba(167,139,250,0.15)", color: "#a78bfa", borderRadius: "0.75rem", textDecoration: "none", fontWeight: 700, fontSize: "0.85rem" }}>Complete Onboarding →</Link>
+              </div>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 }
-

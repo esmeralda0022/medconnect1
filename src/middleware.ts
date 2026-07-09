@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 // Routes that don't require authentication
 const PUBLIC_ROUTES = [
@@ -12,91 +11,71 @@ const PUBLIC_ROUTES = [
   "/api/doctors",
   "/api/slots",
   "/api/appointments",
-  "/dashboard/patient",
   "/api/seed",
-  "/api/auth/callback",
 ];
 
-
-// Role-based route prefixes (used for future RBAC expansion)
+// Role-based route prefixes
 const ROLE_ROUTES: Record<string, string[]> = {
-  "/dashboard/doctor": ["DOCTOR", "ADMIN", "SUPER_ADMIN"],
+  "/dashboard/doctor":   ["DOCTOR",   "ADMIN", "SUPER_ADMIN"],
   "/dashboard/hospital": ["HOSPITAL", "ADMIN", "SUPER_ADMIN"],
-  "/dashboard/admin": ["ADMIN", "SUPER_ADMIN"],
-  "/dashboard/auditor": ["AUDITOR", "ADMIN", "SUPER_ADMIN"],
+  "/dashboard/admin":    ["ADMIN",    "SUPER_ADMIN"],
+  "/dashboard/auditor":  ["AUDITOR",  "ADMIN", "SUPER_ADMIN"],
 };
 
-export async function middleware(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+// Decode JWT payload without verification (safe for routing decisions only)
+// Full verification with signature check happens in each API route
+function decodeJwtPayload(token: string): { userId: string; role: string; email: string; name: string } | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    // Base64url decode the payload
+    const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = atob(payload);
+    const data = JSON.parse(decoded);
+    // Check expiry
+    if (data.exp && data.exp * 1000 < Date.now()) return null;
+    if (!data.userId || !data.role) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          );
-          supabaseResponse = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options ?? {})
-          );
-        },
-      },
-    }
-  );
-
-  // Refresh session if expired
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   // Allow public routes
   const isPublic = PUBLIC_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(route + "/")
   );
+  if (isPublic) return NextResponse.next();
 
-  if (isPublic) return supabaseResponse;
+  // Read & decode JWT from cookie
+  const token = request.cookies.get("mc_token")?.value;
+  const user = token ? decodeJwtPayload(token) : null;
 
-  // Redirect unauthenticated users to login
+  // Redirect unauthenticated users
   if (!user) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  // Role-based access control — enforce role restrictions on protected routes
+  // Role-based access control
   const matchedRoute = Object.keys(ROLE_ROUTES).find(
     (route) => pathname === route || pathname.startsWith(route + "/")
   );
 
   if (matchedRoute) {
     const allowedRoles = ROLE_ROUTES[matchedRoute];
-
-    // Use service role to look up DB role (bypass RLS)
-    const { data: dbUser } = await supabase
-      .from("User")
-      .select("role")
-      .eq("supabaseId", user.id)
-      .single();
-
-    const userRole = dbUser?.role as string | undefined;
-
-    if (!userRole || !allowedRoles.includes(userRole)) {
+    if (!allowedRoles.includes(user.role)) {
       const loginUrl = new URL("/login", request.url);
-      loginUrl.searchParams.set("redirect", pathname);
       loginUrl.searchParams.set("error", "forbidden");
       return NextResponse.redirect(loginUrl);
     }
   }
 
-  return supabaseResponse;
+  return NextResponse.next();
 }
 
 export const config = {

@@ -32,6 +32,23 @@ export default function SlotPicker({ doctorId }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
 
+  const loadRazorpay = () =>
+    new Promise<boolean>((resolve) => {
+      const existing = document.querySelector(
+        'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+      );
+      if (existing) {
+        resolve(true);
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
   const fetchSlots = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -56,21 +73,78 @@ export default function SlotPicker({ doctorId }: Props) {
     setError(null);
 
     try {
-      const response = await fetch("/api/booking", {
+      const orderRes = await fetch("/api/payments/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           slotId: selectedSlot.id,
-          doctorId: doctorId 
+          doctorId,
+          type: "IN_PERSON",
         }),
       });
 
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error || "Booking failed");
+      const orderJson = await orderRes.json();
+      if (!orderRes.ok) {
+        throw new Error(orderJson.error || "Could not start checkout");
+      }
 
-      // Redirect to dashboard success page
-      router.push("/dashboard/patient");
-      router.refresh();
+      const isLoaded = await loadRazorpay();
+      if (!isLoaded) {
+        throw new Error("Razorpay checkout could not be loaded");
+      }
+
+      const RazorpayCtor = (window as Window & { Razorpay?: new (options: any) => any }).Razorpay;
+      if (!RazorpayCtor) {
+        throw new Error("Razorpay checkout is unavailable");
+      }
+
+      const order = orderJson.data;
+      const checkout = new RazorpayCtor({
+        key: order.key,
+        amount: order.amount,
+        currency: order.currency,
+        name: "MedConnect",
+        description: "Consultation booking",
+        order_id: order.orderId,
+        theme: { color: "#29a3f5" },
+        handler: async (response: {
+          razorpay_payment_id: string;
+          razorpay_order_id: string;
+          razorpay_signature: string;
+        }) => {
+          const bookingRes = await fetch("/api/booking", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              slotId: selectedSlot.id,
+              doctorId,
+              type: "IN_PERSON",
+              paymentId: response.razorpay_payment_id,
+              orderId: response.razorpay_order_id,
+              signature: response.razorpay_signature,
+            }),
+          });
+
+          const bookingJson = await bookingRes.json();
+          if (!bookingRes.ok) {
+            throw new Error(bookingJson.error || "Booking failed");
+          }
+
+          router.push("/dashboard/patient");
+          router.refresh();
+        },
+      });
+
+      checkout.on("payment.failed", (response: any) => {
+        const reason =
+          response?.error?.description ||
+          response?.error?.reason ||
+          "Payment failed. Please try again.";
+        setError(reason);
+      });
+
+      checkout.open();
+
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -156,7 +230,7 @@ export default function SlotPicker({ doctorId }: Props) {
             className="btn-primary"
             style={{ width: "100%", justifyContent: "center", padding: "0.85rem" }}
           >
-            {isBooking ? <Loader2 size={18} className="animate-spin" /> : "Confirm & Book Visit"}
+            {isBooking ? <Loader2 size={18} className="animate-spin" /> : "Pay Securely & Book"}
           </button>
         </motion.div>
       )}

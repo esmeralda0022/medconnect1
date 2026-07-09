@@ -28,10 +28,14 @@ const RequestSchema = z.object({
 
 // ─── AI Models (cascade order) ───────────────────────────────────────────────
 
+const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+
 const MODELS = [
-  google("gemini-2.0-flash"),
-  google("gemini-1.5-flash"),
-  createGroq()("llama-3.3-70b-versatile"),
+  groq("llama-3.3-70b-versatile"),
+  groq("llama-3.1-8b-instant"),
+  ...(process.env.GOOGLE_GENERATIVE_AI_API_KEY && !process.env.GOOGLE_GENERATIVE_AI_API_KEY.startsWith("placeholder")
+    ? [google("gemini-2.0-flash"), google("gemini-2.0-flash-lite")]
+    : []),
 ];
 
 const SYSTEM_PROMPT = `You are a medical triage assistant for MedConnect, an Indian healthcare platform.

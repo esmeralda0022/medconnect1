@@ -54,8 +54,8 @@ export default function RecordDetailPage() {
      </div>
   );
 
-  const vitals = record.vitals ? JSON.parse(record.vitals) : {};
-  const medications = record.medications ? JSON.parse(record.medications) : [];
+  const vitals = (record.vitals as any) || {};
+  const medications: any[] = Array.isArray(record.medications) ? record.medications : [];
 
   return (
     <div style={{ minHeight: "100vh", background: "#0f172a", padding: "2rem" }}>

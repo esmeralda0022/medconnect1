@@ -1,58 +1,39 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
+import { getAuthUserFromRequest } from "@/lib/auth";
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const supabase = await createClient();
-    const { data: { user: supabaseUser } } = await supabase.auth.getUser();
-
-    if (!supabaseUser) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const authUser = getAuthUserFromRequest(request);
+    if (!authUser) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { id } = await params;
 
-    // First find the internal DB user
-    const dbUser = await db.user.findUnique({
-      where: { supabaseId: supabaseUser.id },
-    });
-
-    if (!dbUser) {
-       return NextResponse.json({ error: "User profile not found" }, { status: 404 });
-    }
-
-    const record = await (db as any).medicalRecord.findUnique({
+    const record = await db.medicalRecord.findUnique({
       where: { id },
       include: {
         doctor: { include: { user: { select: { id: true, name: true, avatar: true } } } },
-        patient: { select: { name: true, id: true } },
-        appointment: true
-      }
+        appointment: true,
+      },
     });
 
+    if (!record) return NextResponse.json({ error: "Medical record not found" }, { status: 404 });
 
-    if (!record) {
-      return NextResponse.json({ error: "Medical record not found" }, { status: 404 });
-    }
-
-    // Verify ownership: Caller must be the patient related to the record OR the doctor who created it.
-    const isPatient = record.patientId === dbUser.id;
-    const isDoctor = record.doctorId === dbUser.id || record.doctor.userId === dbUser.id;
+    // Only patient or the creating doctor can view
+    const doctorProfile = await db.doctorProfile.findUnique({ where: { userId: authUser.userId } });
+    const isPatient = record.patientId === authUser.userId;
+    const isDoctor = doctorProfile?.id === record.doctorId;
 
     if (!isPatient && !isDoctor) {
-       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    return NextResponse.json({ data: record }, { status: 200 });
+    return NextResponse.json({ data: record });
   } catch (error) {
     console.error("[GET /api/records/[id]]", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -1,16 +1,16 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// MedConnect — Prisma Schema
+// Database: Neon PostgreSQL
 
 generator client {
   provider        = "prisma-client-js"
-  previewFeatures = ["fullTextSearch"]
+  previewFeatures = ["fullTextSearchPostgres"]
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
-
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
@@ -63,26 +63,24 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Identity
-  supabaseId String  @unique // Supabase Auth user id
-  phone      String? @unique
-  email      String? @unique
+  supabaseId   String?  @unique // legacy, kept for existing seed data
+  passwordHash String?
+  phone        String? @unique
+  email        String? @unique
   name       String
   avatar     String?
   role       Role    @default(PATIENT)
   isVerified Boolean @default(false)
   isActive   Boolean @default(true)
 
-  // Relations
-  doctorProfile   DoctorProfile?
-  patientProfile  PatientProfile?
-  hospitalProfile HospitalProfile?
-  appointmentsAsPatient Appointment[] @relation("PatientAppointments")
-  reviewsWritten  Review[]
-  auditLogs       AuditLog[]
-  waSession       WaSession?
-  medicalRecords  MedicalRecord[] @relation("PatientRecords")
-
+  doctorProfile         DoctorProfile?
+  patientProfile        PatientProfile?
+  hospitalProfile       HospitalProfile?
+  appointmentsAsPatient Appointment[]   @relation("PatientAppointments")
+  reviewsWritten        Review[]
+  auditLogs             AuditLog[]
+  waSession             WaSession?
+  medicalRecords        MedicalRecord[] @relation("PatientRecords")
 
   @@index([supabaseId])
   @@index([phone])
@@ -99,46 +97,35 @@ model DoctorProfile {
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // Professional
   registrationNumber String?
-  specializations    String  // JSON array stored as string for SQLite compat
-  qualifications     String  // JSON array
-  experience         Int     @default(0) // years
+  specializations    Json    @default("[]")
+  qualifications     Json    @default("[]")
+  experience         Int     @default(0)
   about              String?
-  languages          String  @default("[\"English\", \"Hindi\"]") // JSON array
+  languages          Json    @default("[\"English\", \"Hindi\"]")
 
-  // Practice
-  hospitalId         String?
-  hospital           HospitalProfile? @relation(fields: [hospitalId], references: [id])
-  consultationFee    Float   @default(500)
-  videoConsultFee    Float?
+  hospitalId      String?
+  hospital        HospitalProfile? @relation(fields: [hospitalId], references: [id])
+  consultationFee Float            @default(500)
+  videoConsultFee Float?
 
-  // Location
-  city               String?
-  state              String?
-  address            String?
-  latitude           Float?
-  longitude          Float?
+  city      String?
+  state     String?
+  address   String?
+  latitude  Float?
+  longitude Float?
 
-  // Metrics
-  rating             Float   @default(0)
-  totalReviews       Int     @default(0)
-  totalAppointments  Int     @default(0)
+  rating            Float @default(0)
+  totalReviews      Int   @default(0)
+  totalAppointments Int   @default(0)
 
-  // AI
-  // embedding          Unsupported("vector(768)")?
+  isVerified  Boolean @default(false)
+  isAvailable Boolean @default(true)
 
-
-  // Status
-  isVerified         Boolean @default(false)
-  isAvailable        Boolean @default(true)
-
-  // Relations
-  slots              DoctorSlot[]
-  appointments       Appointment[] @relation("DoctorAppointments")
-  reviews            Review[]
-  medicalRecords     MedicalRecord[]
-
+  slots        DoctorSlot[]
+  appointments Appointment[] @relation("DoctorAppointments")
+  reviews      Review[]
+  medicalRecords MedicalRecord[]
 
   @@index([city])
   @@index([rating])
@@ -154,16 +141,15 @@ model PatientProfile {
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  dateOfBirth    DateTime?
-  gender         String?
-  bloodGroup     String?
-  allergies      String? // JSON array
-  medicalHistory String? // JSON array
+  dateOfBirth      DateTime?
+  gender           String?
+  bloodGroup       String?
+  allergies        Json?
+  medicalHistory   Json?
   emergencyContact String?
-  city           String?
-  state          String?
+  city             String?
+  state            String?
 }
-
 
 // ─── Hospital Profile ────────────────────────────────────────────────────────
 
@@ -177,7 +163,7 @@ model HospitalProfile {
 
   name           String
   registrationNo String?
-  facilities     String? // JSON array
+  facilities     Json?
   address        String?
   city           String?
   state          String?
@@ -187,8 +173,7 @@ model HospitalProfile {
   phone          String?
   isVerified     Boolean @default(false)
 
-  // Relations
-  doctors        DoctorProfile[]
+  doctors DoctorProfile[]
 }
 
 // ─── Slots ───────────────────────────────────────────────────────────────────
@@ -198,27 +183,24 @@ model DoctorSlot {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  doctorId  String
-  doctor    DoctorProfile @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  doctorId String
+  doctor   DoctorProfile @relation(fields: [doctorId], references: [id], onDelete: Cascade)
 
-  date       DateTime
-  startTime  String   // "09:00"
-  endTime    String   // "09:30"
-  duration   Int      @default(30) // minutes
+  date      DateTime
+  startTime String
+  endTime   String
+  duration  Int      @default(30)
 
   isAvailable Boolean @default(true)
   isBlocked   Boolean @default(false)
   isRecurring Boolean @default(false)
 
-  // For recurring slots
-  recurringDay    Int?    // 0=Sun, 1=Mon, ..., 6=Sat
-  bufferMinutes   Int     @default(0)
+  recurringDay   Int?
+  bufferMinutes  Int       @default(0)
+  lockedUntil    DateTime?
+  lockedByUserId String?
 
-  // Lock while booking (prevent double-booking)
-  lockedUntil     DateTime?
-  lockedByUserId  String?
-
-  appointment     Appointment?
+  appointment Appointment?
 
   @@index([doctorId, date])
   @@index([isAvailable])
@@ -231,43 +213,39 @@ model Appointment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  doctorId  String
-  doctor    DoctorProfile @relation("DoctorAppointments", fields: [doctorId], references: [id], onDelete: Cascade)
+  doctorId String
+  doctor   DoctorProfile @relation("DoctorAppointments", fields: [doctorId], references: [id], onDelete: Cascade)
 
   patientId String
   patient   User   @relation("PatientAppointments", fields: [patientId], references: [id], onDelete: Cascade)
 
-  slotId    String   @unique
-  slot      DoctorSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  slotId String     @unique
+  slot   DoctorSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
 
-  status    AppointmentStatus @default(PENDING)
-  type      AppointmentType   @default(IN_PERSON)
-  urgency   UrgencyLevel      @default(LOW)
-  symptoms  String?
+  status  AppointmentStatus @default(PENDING)
+  type    AppointmentType   @default(IN_PERSON)
+  urgency UrgencyLevel      @default(LOW)
+  symptoms String?
 
-  // ─── Payment Info ────────────────────────────────────────────────────────
-  paymentId      String?
-  paymentStatus  String? @default("PENDING") // PENDING, PAID, REFUNDED
-  fee            Float?
-  isPaid         Boolean @default(false)
+  paymentId     String?
+  paymentStatus String? @default("PENDING")
+  fee           Float?
+  isPaid        Boolean @default(false)
 
-  // ─── Telehealth Info ─────────────────────────────────────────────────────
-  roomId         String?
-  meetingLink    String?
-  roomExpiresAt  DateTime?
+  roomId        String?
+  meetingLink   String?
+  roomExpiresAt DateTime?
 
-  // ─── Outcomes ────────────────────────────────────────────────────────────
-  prescription   String?
-  notes          String?
-  isCompleted    Boolean   @default(false)
-  completedAt    DateTime?
+  prescription String?
+  notes        String?
+  isCompleted  Boolean   @default(false)
+  completedAt  DateTime?
 
-  // Communication
   confirmationSent Boolean @default(false)
   reminderSent     Boolean @default(false)
 
-  review       Review?
-  auditLogs    AuditLog[]
+  review        Review?
+  auditLogs     AuditLog[]
   medicalRecord MedicalRecord?
 
   @@index([patientId])
@@ -276,7 +254,6 @@ model Appointment {
   @@index([createdAt])
 }
 
-
 // ─── Medical Record ──────────────────────────────────────────────────────────
 
 model MedicalRecord {
@@ -284,33 +261,30 @@ model MedicalRecord {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  appointmentId String? @unique
+  appointmentId String?      @unique
   appointment   Appointment? @relation(fields: [appointmentId], references: [id])
 
   patientId String
   patient   User   @relation("PatientRecords", fields: [patientId], references: [id])
 
-  doctorId  String
-  doctor    DoctorProfile @relation(fields: [doctorId], references: [id])
+  doctorId String
+  doctor   DoctorProfile @relation(fields: [doctorId], references: [id])
 
-  // Content
-  vitals       String? // JSON: { bp, pulse, weight, temp, spo2 }
+  vitals       Json?
   diagnosis    String
   symptoms     String?
-  medications  String  // JSON Array of objects
+  medications  Json    @default("[]")
   instructions String?
   followUpDate DateTime?
 
-  // Signing
-  isSigned      Boolean @default(false)
-  signedAt      DateTime?
-  digitalSignature String? 
+  isSigned         Boolean   @default(false)
+  signedAt         DateTime?
+  digitalSignature String?
 
   @@index([patientId])
   @@index([doctorId])
   @@index([createdAt])
 }
-
 
 // ─── Review ──────────────────────────────────────────────────────────────────
 
@@ -321,16 +295,16 @@ model Review {
   appointmentId String      @unique
   appointment   Appointment @relation(fields: [appointmentId], references: [id])
 
-  doctorId  String
-  doctor    DoctorProfile @relation(fields: [doctorId], references: [id])
+  doctorId String
+  doctor   DoctorProfile @relation(fields: [doctorId], references: [id])
 
-  authorId  String
-  author    User   @relation(fields: [authorId], references: [id])
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id])
 
-  rating     Int    // 1-5
-  comment    String?
-  sentiment  String? // "positive" | "neutral" | "negative" (AI-generated)
-  isVisible  Boolean @default(true)
+  rating    Int
+  comment   String?
+  sentiment String?
+  isVisible Boolean @default(true)
 
   @@index([doctorId])
 }
@@ -347,7 +321,7 @@ model AuditLog {
   appointment   Appointment? @relation(fields: [appointmentId], references: [id])
 
   action  AuditAction
-  payload String // JSON — full event data
+  payload Json
   ip      String?
 }
 
@@ -358,14 +332,14 @@ model WaSession {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  phone  String @unique
+  phone  String  @unique
   userId String? @unique
-  user   User?  @relation(fields: [userId], references: [id])
+  user   User?   @relation(fields: [userId], references: [id])
 
-  state   String  @default("WELCOME") // Conversation FSM state
-  context String? // JSON — temporary data (e.g., selected doctor, symptoms)
+  state   String  @default("WELCOME")
+  context Json?
 
-  expiresAt DateTime? // Sessions expire after 24h of inactivity
+  expiresAt DateTime?
 
   @@index([phone])
 }

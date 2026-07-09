@@ -4,48 +4,44 @@ import { db } from "@/lib/db";
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const specs = searchParams.get("specializations"); // Comma separated
+    const specs = searchParams.get("specializations");
     const city = searchParams.get("city");
+    const q = searchParams.get("q");
 
-    if (!specs) {
-      // Return all doctors if no specific search
-      const doctors = await db.doctorProfile.findMany({
-        include: { user: true },
-        take: 10,
-        orderBy: { experience: "desc" },
-      });
-      return NextResponse.json({ data: doctors });
+    const where: any = { isVerified: true, isAvailable: true };
+
+    if (city) where.city = { contains: city, mode: "insensitive" };
+
+    if (specs || q) {
+      const term = specs || q || "";
+      where.OR = [
+        { about: { contains: term, mode: "insensitive" } },
+        { user: { name: { contains: term, mode: "insensitive" } } },
+      ];
     }
 
-    const specList = specs.split(",").map((s) => s.trim());
-
-    // Since we are on SQLite and specializations is a JSON string, 
-    // we use a simple keyword search fallback.
-    // In Sprint 3+ with PostgreS, this will use pgvector.
     const doctors = await db.doctorProfile.findMany({
-      where: {
-        AND: [
-          city ? { city: { contains: city } } : {},
-          {
-            OR: specList.map((spec) => ({
-              specializations: { contains: spec },
-            })),
-          },
-        ],
-      },
-      include: { user: true },
-      orderBy: [
-        { experience: "desc" },
-      ],
+      where,
+      include: { user: { select: { name: true, avatar: true } } },
+      orderBy: [{ rating: "desc" }, { experience: "desc" }],
       take: 20,
     });
 
-    return NextResponse.json({ data: doctors });
+    return NextResponse.json({
+      data: doctors.map((d) => ({
+        id: d.id,
+        name: d.user.name,
+        avatar: d.user.avatar,
+        specializations: d.specializations as string[],
+        experience: d.experience,
+        rating: d.rating,
+        consultationFee: d.consultationFee,
+        city: d.city,
+        isVerified: d.isVerified,
+      })),
+    });
   } catch (error) {
     console.error("[GET /api/doctors/search]", error);
-    return NextResponse.json(
-      { error: "Internal server error", code: "INTERNAL_ERROR" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

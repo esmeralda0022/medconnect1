@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import AIChatButton from "@/components/chat/AIChatButton";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -15,46 +17,26 @@ export const metadata: Metadata = {
   },
   description:
     "AI-powered doctor discovery and appointment booking for India. Describe your symptoms, get matched with the right specialist, and book in under 60 seconds.",
-  keywords: [
-    "doctor booking",
-    "medical appointment",
-    "AI symptom checker",
-    "find doctor India",
-    "online consultation",
-    "MedConnect",
-  ],
+  keywords: ["doctor booking", "medical appointment", "AI symptom checker", "find doctor India", "online consultation", "MedConnect"],
   authors: [{ name: "MedConnect" }],
   creator: "MedConnect",
   openGraph: {
-    type: "website",
-    locale: "en_IN",
-    url: "https://medconnect.vercel.app",
+    type: "website", locale: "en_IN", url: "https://medconnect.vercel.app",
     siteName: "MedConnect",
     title: "MedConnect — Find the Right Doctor Instantly",
-    description:
-      "AI-powered doctor discovery and appointment booking for India.",
+    description: "AI-powered doctor discovery and appointment booking for India.",
   },
   twitter: {
     card: "summary_large_image",
     title: "MedConnect — Find the Right Doctor Instantly",
-    description:
-      "AI-powered doctor discovery and appointment booking for India.",
+    description: "AI-powered doctor discovery and appointment booking for India.",
   },
-  robots: {
-    index: true,
-    follow: true,
-  },
+  robots: { index: true, follow: true },
 };
 
-import AIChatButton from "@/components/chat/AIChatButton";
-
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <script
@@ -64,8 +46,7 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "MedicalBusiness",
               name: "MedConnect",
-              description:
-                "AI-powered doctor discovery and appointment booking platform for India",
+              description: "AI-powered doctor discovery and appointment booking platform for India",
               url: "https://medconnect.vercel.app",
               areaServed: "IN",
               availableLanguage: ["English", "Hindi"],
@@ -74,10 +55,11 @@ export default function RootLayout({
         />
       </head>
       <body>
-        {children}
-        <AIChatButton />
+        <ThemeProvider>
+          {children}
+          <AIChatButton />
+        </ThemeProvider>
       </body>
     </html>
   );
 }
-

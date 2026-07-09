@@ -1,10 +1,5 @@
-"use client";
-
-import { createBrowserClient } from "@supabase/ssr";
-
+// Supabase removed — this file is kept as a stub to avoid broken imports during migration.
+// All auth is now handled via JWT + Neon DB. See src/lib/auth.ts
 export function createClient() {
-  return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
+  throw new Error("Supabase has been removed. Use /api/auth/login and /api/auth/register instead.");
 }

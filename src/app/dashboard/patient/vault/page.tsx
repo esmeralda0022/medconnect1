@@ -119,16 +119,28 @@ export default function HealthVaultPage() {
               {/* Vitals Summary */}
               {record.vitals && (
                 <div style={{ display: "flex", gap: "1.5rem", padding: "1rem", background: "rgba(255,255,255,0.02)", borderRadius: "0.75rem", border: "1px solid rgba(255,255,255,0.03)" }}>
-                   {JSON.parse(record.vitals).bp && (
+                   {(record.vitals as any)?.bp && (
                      <div>
                        <p style={{ fontSize: "0.7rem", color: "#64748b", textTransform: "uppercase", fontWeight: 700 }}>BP</p>
-                       <p style={{ color: "white", fontWeight: 600 }}>{JSON.parse(record.vitals).bp}</p>
+                       <p style={{ color: "white", fontWeight: 600 }}>{(record.vitals as any).bp}</p>
                      </div>
                    )}
-                   {JSON.parse(record.vitals).pulse && (
+                   {(record.vitals as any)?.pulse && (
                      <div>
                        <p style={{ fontSize: "0.7rem", color: "#64748b", textTransform: "uppercase", fontWeight: 700 }}>Pulse</p>
-                       <p style={{ color: "white", fontWeight: 600 }}>{JSON.parse(record.vitals).pulse}</p>
+                       <p style={{ color: "white", fontWeight: 600 }}>{(record.vitals as any).pulse}</p>
+                     </div>
+                   )}
+                   {(record.vitals as any)?.temp && (
+                     <div>
+                       <p style={{ fontSize: "0.7rem", color: "#64748b", textTransform: "uppercase", fontWeight: 700 }}>Temp</p>
+                       <p style={{ color: "white", fontWeight: 600 }}>{(record.vitals as any).temp} °F</p>
+                     </div>
+                   )}
+                   {(record.vitals as any)?.spo2 && (
+                     <div>
+                       <p style={{ fontSize: "0.7rem", color: "#64748b", textTransform: "uppercase", fontWeight: 700 }}>SpO2</p>
+                       <p style={{ color: "white", fontWeight: 600 }}>{(record.vitals as any).spo2}%</p>
                      </div>
                    )}
                 </div>
