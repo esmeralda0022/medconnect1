@@ -42,14 +42,17 @@ export async function GET(request: NextRequest) {
       ];
     }
 
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
     const [doctors, total] = await Promise.all([
       db.doctorProfile.findMany({
         where,
         include: {
           user: { select: { name: true, avatar: true } },
           slots: {
-            where: { isAvailable: true, isBlocked: false, date: { gte: new Date() } },
-            orderBy: { date: "asc" },
+            where: { isAvailable: true, isBlocked: false, date: { gte: today } },
+            orderBy: [{ date: "asc" }, { startTime: "asc" }],
             take: 1,
           },
         },

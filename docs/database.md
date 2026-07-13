@@ -1,18 +1,16 @@
 # Database Schema — MedConnect
 
-> Schema design, entity relationships, RLS policies, indexing strategy, and migration guide.
+> Prisma schema, entity relationships, model reference, and migration guide for Neon PostgreSQL.
 
 ---
 
 ## Table of Contents
 
 - [Entity Relationship Diagram](#entity-relationship-diagram)
-- [Tables Reference](#tables-reference)
+- [Models Reference](#models-reference)
+- [Enums](#enums)
 - [Indexes & Performance](#indexes--performance)
-- [Row-Level Security Policies](#row-level-security-policies)
-- [PostgreSQL Extensions](#postgresql-extensions)
 - [Migration Guide](#migration-guide)
-- [Seed Data](#seed-data)
 
 ---
 
@@ -20,475 +18,467 @@
 
 ```mermaid
 erDiagram
-    User ||--o| PatientProfile : "has"
     User ||--o| DoctorProfile : "has"
+    User ||--o| PatientProfile : "has"
     User ||--o| HospitalProfile : "has"
-    User ||--o{ Appointment : "books (as patient)"
+    User ||--o{ Appointment : "books as patient"
     User ||--o{ Review : "writes"
+    User ||--o{ MedicalRecord : "has (as patient)"
+    User ||--o{ HealthDocument : "has"
+    User ||--o| WaSession : "has"
+    User ||--o{ AuditLog : "has"
 
     DoctorProfile ||--o{ DoctorSlot : "has"
     DoctorProfile ||--o{ Appointment : "receives"
     DoctorProfile ||--o{ Review : "receives"
-    DoctorProfile }o--o| HospitalProfile : "belongs to"
+    DoctorProfile ||--o{ MedicalRecord : "creates"
+    DoctorProfile }o--o| HospitalProfile : "affiliated with"
 
     DoctorSlot ||--o| Appointment : "maps to"
+
     Appointment ||--o| Review : "has"
+    Appointment ||--o| MedicalRecord : "generates"
+    Appointment ||--o{ AuditLog : "tracked"
+
+    HealthDocument {
+        string id PK
+        string userId FK
+        string name
+        string type
+        string fileUrl
+        int fileSize
+        string mimeType
+        datetime createdAt
+    }
 
     User {
         string id PK
-        string name
         string email UK
         string phone UK
-        string role "PATIENT | DOCTOR | HOSPITAL | ADMIN | AUDITOR | SUPER_ADMIN | MARKETING"
-        boolean verified
-        string avatar
-        string city
-        string state
+        string name
+        string passwordHash
+        Role role
+        boolean isVerified
+        boolean isActive
         datetime createdAt
-        datetime updatedAt
-    }
-
-    PatientProfile {
-        string id PK
-        string userId FK_UK
-        datetime dob
-        string gender
-        string bloodType
-        string address
     }
 
     DoctorProfile {
         string id PK
         string userId FK_UK
-        string specializations "comma-separated"
-        string qualifications
+        string hospitalId FK
+        Json specializations
+        Json qualifications
         int experience
-        string registrationNo UK
+        string about
         float consultationFee
+        float videoConsultFee
         float rating
         int totalReviews
-        string about
-        string symptoms "comma-separated"
-        string languages
-        string availableDays "comma-separated day numbers"
-        string startTime
-        string endTime
-        int slotDuration
-        string hospitalId FK
+        boolean isVerified
+        boolean isAvailable
+    }
+
+    PatientProfile {
+        string id PK
+        string userId FK_UK
+        datetime dateOfBirth
+        string gender
+        string bloodGroup
+        Json allergies
+        Json medicalHistory
+        string emergencyContact
     }
 
     HospitalProfile {
         string id PK
         string userId FK_UK
         string name
-        string type
+        string registrationNo
+        Json facilities
         string address
         string city
-        string state
-        string accreditation
-        string departments "comma-separated"
-        float rating
-        int totalReviews
-        string phone
+        boolean isVerified
     }
 
     DoctorSlot {
         string id PK
         string doctorId FK
-        string date
+        DateTime date
         string startTime
         string endTime
-        boolean isBooked
+        int duration
+        boolean isAvailable
         boolean isBlocked
-        datetime createdAt
+        boolean isRecurring
     }
 
     Appointment {
         string id PK
+        string doctorId FK
+        string patientId FK
+        string slotId FK_UK
+        AppointmentStatus status
+        AppointmentType type
+        UrgencyLevel urgency
+        string symptoms
+        string paymentId
+        string paymentStatus
+        float fee
+        boolean isPaid
+        string roomId
+        string prescription
+        string notes
+        boolean isCompleted
+    }
+
+    MedicalRecord {
+        string id PK
         string patientId FK
         string doctorId FK
-        string hospitalId
-        string slotId FK_UK
-        string symptoms
-        string urgency "LOW | MODERATE | HIGH | EMERGENCY"
-        string aiSuggestion
-        string status "PENDING | CONFIRMED | COMPLETED | CANCELLED | NO_SHOW"
-        string type "IN_PERSON | VIDEO | CHAT"
-        string notes
-        datetime createdAt
-        datetime updatedAt
+        string appointmentId FK_UK
+        string diagnosis
+        string clinicalNotes
+        string prescription
+        datetime followUpDate
     }
 
     Review {
         string id PK
-        string appointmentId FK_UK
-        string patientId FK
         string doctorId FK
-        int rating "1-5"
+        string patientId FK
+        string appointmentId FK_UK
+        int rating
         string comment
-        boolean verified
+    }
+
+    AuditLog {
+        string id PK
+        string userId FK
+        string appointmentId FK
+        AuditAction action
+        Json metadata
         datetime createdAt
     }
 ```
 
 ---
 
-## Tables Reference
+## Models Reference
 
 ### `User`
 
-The central identity table. All roles (Patient, Doctor, Hospital Admin, Admin, Auditor) are users first.
+Core user record shared by all roles.
 
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| `id` | `String` | PK, CUID | Unique identifier |
-| `name` | `String` | NOT NULL | Display name |
-| `email` | `String?` | UNIQUE | Optional email |
-| `phone` | `String` | UNIQUE, NOT NULL | Phone number (primary login) |
-| `role` | `String` | DEFAULT `"PATIENT"` | User role enum |
-| `verified` | `Boolean` | DEFAULT `true` | Account verification status |
-| `avatar` | `String?` | — | Profile image URL |
-| `city` | `String?` | — | User's city |
-| `state` | `String?` | — | User's state |
-| `createdAt` | `DateTime` | DEFAULT `now()` | Registration timestamp |
-| `updatedAt` | `DateTime` | Auto-updated | Last modification |
-
-**Relationships:** Has one `PatientProfile`, `DoctorProfile`, or `HospitalProfile`. Has many `Appointment`s and `Review`s.
-
----
-
-### `PatientProfile`
-
-Extended patient information, created after first login.
-
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| `id` | `String` | PK, CUID | Unique identifier |
-| `userId` | `String` | FK → User, UNIQUE | Owning user |
-| `dob` | `DateTime?` | — | Date of birth |
-| `gender` | `String?` | — | Gender identity |
-| `bloodType` | `String?` | — | Blood type (A+, B-, etc.) |
-| `address` | `String?` | — | Full address |
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | `String` (CUID) | Primary key |
+| `email` | `String?` (unique) | Login email |
+| `phone` | `String?` (unique) | Phone number |
+| `passwordHash` | `String?` | bcrypt hash |
+| `name` | `String` | Display name |
+| `role` | `Role` | `PATIENT \| DOCTOR \| HOSPITAL \| ADMIN \| AUDITOR \| SUPER_ADMIN \| MARKETING` |
+| `isVerified` | `Boolean` | Account verified |
+| `isActive` | `Boolean` | Account active |
+| `avatar` | `String?` | Profile image URL |
+| `supabaseId` | `String?` | Legacy field (kept for seed compatibility) |
 
 ---
 
 ### `DoctorProfile`
 
-Doctor-specific data including specializations, scheduling, and ratings.
+Extended profile for users with `DOCTOR` role.
 
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| `id` | `String` | PK, CUID | Unique identifier |
-| `userId` | `String` | FK → User, UNIQUE | Owning user |
-| `specializations` | `String` | NOT NULL | Comma-separated list (e.g., `"Cardiologist,Internal Medicine"`) |
-| `qualifications` | `String` | NOT NULL | Degrees (e.g., `"MBBS, MD"`) |
-| `experience` | `Int` | DEFAULT `0` | Years of experience |
-| `registrationNo` | `String` | UNIQUE | Medical council registration |
-| `consultationFee` | `Float` | DEFAULT `0` | Fee in INR |
-| `rating` | `Float` | DEFAULT `0` | Aggregate rating (1.0–5.0) |
-| `totalReviews` | `Int` | DEFAULT `0` | Review count |
-| `about` | `String?` | — | Bio / description |
-| `symptoms` | `String` | NOT NULL | Comma-separated treatable symptoms |
-| `languages` | `String` | DEFAULT `"English"` | Languages spoken |
-| `availableDays` | `String` | DEFAULT `"1,2,3,4,5"` | Available day numbers (1=Mon) |
-| `startTime` | `String` | DEFAULT `"09:00"` | Practice start time |
-| `endTime` | `String` | DEFAULT `"17:00"` | Practice end time |
-| `slotDuration` | `Int` | DEFAULT `30` | Minutes per slot |
-| `hospitalId` | `String?` | FK → HospitalProfile | Affiliated hospital |
+| Field | Type | Description |
+|-------|------|-------------|
+| `userId` | `String` (FK, unique) | Links to `User` |
+| `hospitalId` | `String?` (FK) | Affiliated `HospitalProfile` |
+| `specializations` | `Json` | Array of specialization strings |
+| `qualifications` | `Json` | Array of qualification strings |
+| `experience` | `Int` | Years of experience |
+| `about` | `String?` | Doctor bio |
+| `consultationFee` | `Float` | In-person fee (₹) |
+| `videoConsultFee` | `Float?` | Video consultation fee (₹) |
+| `rating` | `Float` | Average rating (0–5), auto-computed |
+| `totalReviews` | `Int` | Total review count |
+| `isVerified` | `Boolean` | Admin-verified |
+| `isAvailable` | `Boolean` | Currently accepting patients |
+| `city`, `state`, `address` | `String?` | Location |
+| `latitude`, `longitude` | `Float?` | For proximity search |
 
-**Indexes:** `specializations`, `rating`
+---
+
+### `PatientProfile`
+
+Extended profile for users with `PATIENT` role.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `userId` | `String` (FK, unique) | Links to `User` |
+| `dateOfBirth` | `DateTime?` | Date of birth |
+| `gender` | `String?` | Gender |
+| `bloodGroup` | `String?` | Blood group (A+, O-, etc.) |
+| `allergies` | `Json?` | Array of known allergies |
+| `medicalHistory` | `Json?` | Past medical conditions |
+| `emergencyContact` | `String?` | Emergency contact number |
 
 ---
 
 ### `HospitalProfile`
 
-Hospital/clinic entity with department and doctor management.
+Extended profile for users with `HOSPITAL` role.
 
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| `id` | `String` | PK, CUID | Unique identifier |
-| `userId` | `String` | FK → User, UNIQUE | Admin user |
-| `name` | `String` | NOT NULL | Hospital name |
-| `type` | `String` | DEFAULT `"Multi-specialty"` | Hospital type |
-| `address` | `String` | NOT NULL | Full address |
-| `city` | `String` | NOT NULL | City |
-| `state` | `String` | NOT NULL | State |
-| `accreditation` | `String` | DEFAULT `""` | e.g., NABH, JCI |
-| `departments` | `String` | NOT NULL | Comma-separated departments |
-| `rating` | `Float` | DEFAULT `0` | Aggregate rating |
-| `totalReviews` | `Int` | DEFAULT `0` | Review count |
-| `phone` | `String` | NOT NULL | Contact number |
-
-**Indexes:** `city`
+| Field | Type | Description |
+|-------|------|-------------|
+| `userId` | `String` (FK, unique) | Links to `User` |
+| `name` | `String` | Hospital name |
+| `registrationNo` | `String?` | Official registration number |
+| `facilities` | `Json?` | Array of facility names |
+| `address`, `city`, `state` | `String?` | Location |
+| `latitude`, `longitude` | `Float?` | GPS coordinates |
+| `website`, `phone` | `String?` | Contact |
+| `isVerified` | `Boolean` | Admin-verified |
+| `doctors` | `DoctorProfile[]` | Affiliated doctors |
 
 ---
 
 ### `DoctorSlot`
 
-Individual time slots for booking. Generated from doctor's schedule.
+A bookable time slot for a doctor.
 
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| `id` | `String` | PK, CUID | Unique identifier |
-| `doctorId` | `String` | FK → DoctorProfile | Owning doctor |
-| `date` | `String` | NOT NULL | Date string (`YYYY-MM-DD`) |
-| `startTime` | `String` | NOT NULL | Slot start (`HH:MM`) |
-| `endTime` | `String` | NOT NULL | Slot end (`HH:MM`) |
-| `isBooked` | `Boolean` | DEFAULT `false` | Whether slot is taken |
-| `isBlocked` | `Boolean` | DEFAULT `false` | Doctor-blocked (e.g., break) |
-| `createdAt` | `DateTime` | DEFAULT `now()` | Creation timestamp |
-
-**Indexes:** Compound `[doctorId, date]` for fast slot lookups.
+| Field | Type | Description |
+|-------|------|-------------|
+| `doctorId` | `String` (FK) | Owning doctor |
+| `date` | `DateTime` | Slot date |
+| `startTime` | `String` | e.g., `"09:00"` |
+| `endTime` | `String` | e.g., `"09:30"` |
+| `duration` | `Int` | Minutes (default: 30) |
+| `isAvailable` | `Boolean` | Can be booked |
+| `isBlocked` | `Boolean` | Manually blocked by doctor |
+| `isRecurring` | `Boolean` | Recurring schedule slot |
+| `recurringDay` | `Int?` | 0=Sunday, 1=Monday, etc. |
+| `bufferMinutes` | `Int` | Break after slot |
+| `lockedUntil` | `DateTime?` | Temporary optimistic lock during payment |
 
 ---
 
 ### `Appointment`
 
-The core booking record linking patient, doctor, and slot.
+A confirmed or pending booking linking patient ↔ doctor ↔ slot.
 
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| `id` | `String` | PK, CUID | Unique identifier |
-| `patientId` | `String` | FK → User | Booking patient |
-| `doctorId` | `String` | FK → DoctorProfile | Attending doctor |
-| `hospitalId` | `String?` | — | Hospital (if applicable) |
-| `slotId` | `String` | FK → DoctorSlot, UNIQUE | Booked slot (1:1) |
-| `symptoms` | `String` | DEFAULT `""` | Patient-reported symptoms |
-| `urgency` | `String` | DEFAULT `"MODERATE"` | `LOW`, `MODERATE`, `HIGH`, `EMERGENCY` |
-| `aiSuggestion` | `String?` | — | AI analysis JSON |
-| `status` | `String` | DEFAULT `"PENDING"` | Appointment lifecycle status |
-| `type` | `String` | DEFAULT `"IN_PERSON"` | `IN_PERSON`, `VIDEO`, `CHAT` |
-| `notes` | `String?` | — | Doctor's notes |
-| `createdAt` | `DateTime` | DEFAULT `now()` | Booking timestamp |
-| `updatedAt` | `DateTime` | Auto-updated | Last status change |
+| Field | Type | Description |
+|-------|------|-------------|
+| `doctorId` | `String` (FK) | Attending doctor |
+| `patientId` | `String` (FK) | Booking patient |
+| `slotId` | `String` (FK, unique) | Booked slot |
+| `status` | `AppointmentStatus` | `PENDING \| CONFIRMED \| IN_PROGRESS \| COMPLETED \| CANCELLED \| NO_SHOW` |
+| `type` | `AppointmentType` | `IN_PERSON \| VIDEO \| PHONE` |
+| `urgency` | `UrgencyLevel` | `LOW \| MODERATE \| HIGH \| EMERGENCY` |
+| `symptoms` | `String?` | Patient's reported symptoms |
+| `paymentId` | `String?` | Razorpay payment ID |
+| `paymentStatus` | `String?` | `PENDING \| PAID \| REFUNDED` |
+| `fee` | `Float?` | Amount charged |
+| `isPaid` | `Boolean` | Payment confirmed |
+| `roomId` | `String?` | 100ms.live room ID (VIDEO only) |
+| `meetingLink` | `String?` | Video meeting link |
+| `prescription` | `String?` | Doctor's prescription text |
+| `notes` | `String?` | Clinical notes |
+| `isCompleted` | `Boolean` | Consultation done |
+| `completedAt` | `DateTime?` | Timestamp of completion |
 
-**Indexes:** Compound `[patientId, status]`, `[doctorId, status]`
+---
+
+### `MedicalRecord`
+
+SOAP-format clinical note created by doctor post-consultation.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `patientId` | `String` (FK) | Patient user |
+| `doctorId` | `String` (FK) | Treating doctor |
+| `appointmentId` | `String` (FK, unique) | Linked appointment |
+| `diagnosis` | `String?` | Primary diagnosis |
+| `clinicalNotes` | `String?` | SOAP notes |
+| `prescription` | `String?` | Medications prescribed |
+| `followUpDate` | `DateTime?` | Scheduled follow-up |
+
+---
+
+### `HealthDocument`
+
+Patient-uploaded health documents (Health Vault).
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `userId` | `String` (FK) | Owning patient |
+| `name` | `String` | Document display name |
+| `type` | `String` | `PRESCRIPTION \| LAB_REPORT \| SCAN \| VACCINATION \| INSURANCE \| OTHER` |
+| `fileUrl` | `String` | Path: `/uploads/{userId}/{filename}` |
+| `fileSize` | `Int?` | File size in bytes |
+| `mimeType` | `String?` | MIME type |
 
 ---
 
 ### `Review`
 
-Post-appointment patient feedback with verified status.
+Post-appointment patient review of a doctor.
 
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| `id` | `String` | PK, CUID | Unique identifier |
-| `appointmentId` | `String` | FK → Appointment, UNIQUE | One review per appointment |
-| `patientId` | `String` | FK → User | Reviewing patient |
-| `doctorId` | `String` | FK → DoctorProfile | Reviewed doctor |
-| `rating` | `Int` | NOT NULL | 1–5 stars |
-| `comment` | `String?` | — | Text review |
-| `verified` | `Boolean` | DEFAULT `true` | Auto-verified (appointment exists) |
-| `createdAt` | `DateTime` | DEFAULT `now()` | Review timestamp |
+| Field | Type | Description |
+|-------|------|-------------|
+| `doctorId` | `String` (FK) | Reviewed doctor |
+| `patientId` | `String` (FK) | Reviewing patient |
+| `appointmentId` | `String` (FK, unique) | One review per appointment |
+| `rating` | `Int` | 1–5 stars |
+| `comment` | `String?` | Review text |
 
-**Indexes:** `doctorId`
+---
+
+### `AuditLog`
+
+Immutable financial event log.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `userId` | `String` (FK) | Actor |
+| `appointmentId` | `String?` (FK) | Related appointment |
+| `action` | `AuditAction` | Event type |
+| `metadata` | `Json` | Raw Razorpay event data |
+
+---
+
+## Enums
+
+```prisma
+enum Role {
+  PATIENT
+  DOCTOR
+  HOSPITAL
+  ADMIN
+  SUPER_ADMIN
+  AUDITOR
+  MARKETING
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum AppointmentType {
+  IN_PERSON
+  VIDEO
+  PHONE
+}
+
+enum UrgencyLevel {
+  LOW
+  MODERATE
+  HIGH
+  EMERGENCY
+}
+
+enum AuditAction {
+  PAYMENT_CREATED
+  PAYMENT_CONFIRMED
+  PAYMENT_FAILED
+  REFUND_INITIATED
+  REFUND_COMPLETED
+  APPOINTMENT_CREATED
+  APPOINTMENT_CANCELLED
+}
+```
 
 ---
 
 ## Indexes & Performance
 
-### Current Indexes
+```prisma
+// User lookups
+@@index([supabaseId])
+@@index([phone])
+@@index([email])
 
-```sql
--- DoctorProfile
-CREATE INDEX idx_doctor_specializations ON DoctorProfile(specializations);
-CREATE INDEX idx_doctor_rating ON DoctorProfile(rating);
+// Slot availability query
+@@index([doctorId, date])
+@@index([isAvailable])
 
--- HospitalProfile
-CREATE INDEX idx_hospital_city ON HospitalProfile(city);
-
--- DoctorSlot (compound for fast date lookup)
-CREATE INDEX idx_slot_doctor_date ON DoctorSlot(doctorId, date);
-
--- Appointment (compound for dashboard queries)
-CREATE INDEX idx_appt_patient_status ON Appointment(patientId, status);
-CREATE INDEX idx_appt_doctor_status ON Appointment(doctorId, status);
-
--- Review
-CREATE INDEX idx_review_doctor ON Review(doctorId);
+// Doctor search
+@@index([city])
+@@index([rating])
 ```
 
-### Recommended Production Indexes (PostgreSQL)
+**Full-text search** is handled via Prisma's `fullTextSearchPostgres` preview feature + `@@index` with PostgreSQL's built-in FTS capabilities on `specializations` and `name` fields.
 
-```sql
--- Full-text search on doctors
-CREATE INDEX idx_doctor_search ON doctor_profiles
-  USING GIN (
-    (name || ' ' || specializations || ' ' || symptoms)
-    gin_trgm_ops
-  );
-
--- Geospatial index (requires PostGIS + lat/lng columns)
-CREATE INDEX idx_doctor_location ON doctor_profiles
-  USING GIST (location);
-
--- Vector similarity index (requires pgvector)
-CREATE INDEX idx_doctor_embedding ON doctor_profiles
-  USING ivfflat (embedding vector_cosine_ops)
-  WITH (lists = 100);
-```
-
----
-
-## Row-Level Security Policies
-
-> RLS policies ensure data isolation at the database level. These are applied when migrating to Supabase PostgreSQL.
-
-### User Table
-
-```sql
--- Everyone can read basic user info
-CREATE POLICY "Users are viewable by everyone" ON users
-  FOR SELECT USING (true);
-
--- Users can only update their own record
-CREATE POLICY "Users can update own" ON users
-  FOR UPDATE USING (auth.uid() = id);
-```
-
-### DoctorProfile Table
-
-```sql
--- Public: read verified doctors
-CREATE POLICY "Verified doctors are public" ON doctor_profiles
-  FOR SELECT USING (
-    EXISTS (SELECT 1 FROM users WHERE users.id = doctor_profiles.user_id AND users.verified = true)
-  );
-
--- Doctors can update their own profile
-CREATE POLICY "Doctors update own profile" ON doctor_profiles
-  FOR UPDATE USING (auth.uid() = user_id);
-```
-
-### Appointment Table
-
-```sql
--- Patients see their own appointments
-CREATE POLICY "Patients see own appointments" ON appointments
-  FOR SELECT USING (auth.uid() = patient_id);
-
--- Doctors see appointments assigned to them
-CREATE POLICY "Doctors see own appointments" ON appointments
-  FOR SELECT USING (
-    EXISTS (SELECT 1 FROM doctor_profiles WHERE doctor_profiles.id = appointments.doctor_id AND doctor_profiles.user_id = auth.uid())
-  );
-
--- Admins see all
-CREATE POLICY "Admins see all appointments" ON appointments
-  FOR SELECT USING (
-    EXISTS (SELECT 1 FROM users WHERE users.id = auth.uid() AND users.role IN ('ADMIN', 'SUPER_ADMIN'))
-  );
-
--- Auditors read-only all financial data
-CREATE POLICY "Auditors read appointments" ON appointments
-  FOR SELECT USING (
-    EXISTS (SELECT 1 FROM users WHERE users.id = auth.uid() AND users.role = 'AUDITOR')
-  );
-```
-
-### Review Table
-
-```sql
--- Reviews are public (read)
-CREATE POLICY "Reviews are public" ON reviews
-  FOR SELECT USING (true);
-
--- Only the appointment's patient can create a review
-CREATE POLICY "Patients create own reviews" ON reviews
-  FOR INSERT WITH CHECK (auth.uid() = patient_id);
-```
-
----
-
-## PostgreSQL Extensions
-
-Enable these in Supabase SQL Editor before using:
-
-```sql
--- Fuzzy text search
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-
--- Accent-insensitive search
-CREATE EXTENSION IF NOT EXISTS unaccent;
-
--- Geospatial queries
-CREATE EXTENSION IF NOT EXISTS postgis;
-
--- Vector embeddings
-CREATE EXTENSION IF NOT EXISTS vector;
-```
+**Vector similarity** (doctor embeddings) uses `pgvector` extension. Embeddings stored as `Float[]` or via raw SQL `vector` type for semantic doctor matching.
 
 ---
 
 ## Migration Guide
 
-### Development (SQLite via Prisma)
+### Setup (First Time)
 
 ```bash
-# Generate Prisma client from schema
-bun run db:generate
+# Generate Prisma client
+npx prisma generate
 
-# Push schema to SQLite (no migration files)
-bun run db:push
+# Push schema to Neon (creates tables without migrations)
+npx prisma db push
 
-# Create migration (for production)
-bun run db:migrate
-
-# Reset database (destructive!)
-bun run db:reset
+# (Optional) Seed sample data
+npm run db:seed
 ```
 
-### Production (Supabase PostgreSQL)
-
-1. **Update `prisma/schema.prisma`:**
-
-```prisma
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")  // For migrations
-}
-```
-
-2. **Update `.env`:**
-
-```env
-DATABASE_URL="postgresql://postgres:[PASSWORD]@db.[PROJECT].supabase.co:5432/postgres?pgbouncer=true"
-DIRECT_URL="postgresql://postgres:[PASSWORD]@db.[PROJECT].supabase.co:5432/postgres"
-```
-
-3. **Run migration:**
+### After Schema Changes
 
 ```bash
-bunx prisma migrate deploy
+# Push schema changes (dev — no migration file)
+npx prisma db push
+
+# OR for production (generates migration file)
+npx prisma migrate dev --name "describe_your_change"
+
+# Regenerate client after any schema change
+npx prisma generate
 ```
 
-### Schema Changes Workflow
+### Viewing Data
 
+```bash
+# Open Prisma Studio (visual database browser)
+npm run db:studio
+# → http://localhost:5555
 ```
-1. Edit prisma/schema.prisma
-2. Run: bun run db:generate (update client types)
-3. Run: bun run db:push (dev) or bun run db:migrate (prod)
-4. Test queries in application
-5. Update RLS policies if new table/column added
+
+### Reset (Destructive!)
+
+```bash
+# Wipes all data and re-pushes schema
+npm run db:reset
 ```
+
+> ⚠️ **Never run `db:reset` in production.** Always use `prisma migrate deploy` for production schema changes.
 
 ---
 
-## Seed Data
+## Neon-Specific Notes
 
-Seed the database with sample data for development:
+MedConnect uses the **Neon serverless driver** for edge-compatible database access:
 
-```bash
-# Via API route
-curl -X POST http://localhost:3000/api/seed
+```typescript
+// src/lib/prisma.ts
+import { PrismaClient } from '@prisma/client'
+import { PrismaNeon } from '@prisma/adapter-neon'
+import { Pool } from '@neondatabase/serverless'
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+const adapter = new PrismaNeon(pool)
+const prisma = new PrismaClient({ adapter })
 ```
 
-This creates:
-- Sample users for each role (Patient, Doctor, Hospital Admin, Admin)
-- 10+ doctor profiles across specializations
-- 2 hospitals with affiliated doctors
-- Pre-generated slots for the next 7 days
-- Sample appointments and reviews
-
-> See [api/seed/route.ts](../src/app/api/seed/) for the seed implementation.
+**Two connection strings are required:**
+- `DATABASE_URL` — Neon **pooled** connection (for API routes in Vercel serverless functions)
+- `DIRECT_URL` — Neon **direct** connection (for `prisma db push` and migrations)

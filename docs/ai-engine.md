@@ -1,202 +1,189 @@
 # AI Engine — MedConnect
 
-> Multi-model cascade, embedding strategy, caching architecture, and prompt engineering.
+> Google Gemini integration for symptom analysis, chat assistant, and doctor profile embeddings.
 
 ---
 
 ## Table of Contents
 
 - [Architecture Overview](#architecture-overview)
-- [Multi-Model Cascade](#multi-model-cascade)
-- [Caching Strategy](#caching-strategy)
-- [Embedding & Vector Search](#embedding--vector-search)
+- [Symptom Analysis](#symptom-analysis)
+- [Chat Assistant](#chat-assistant)
+- [Doctor Embeddings](#doctor-embeddings)
 - [Prompt Engineering](#prompt-engineering)
-- [Voice Input Integration](#voice-input-integration)
-- [Cost Analysis](#cost-analysis)
 
 ---
 
 ## Architecture Overview
 
+MedConnect uses a **single AI provider** — Google Gemini — via the Vercel AI SDK (`@ai-sdk/google`).
+
 ```mermaid
 flowchart TD
-    INPUT["Patient Input<br/>(text/voice)"] --> NORMALIZE["Normalize & Hash"]
-    NORMALIZE --> CACHE{"Redis Cache<br/>Hit?"}
+    INPUT["Patient Input<br/>(text symptoms / chat message)"]
     
-    CACHE -->|"HIT (70%)"| RESULT["Return Cached Result"]
-    CACHE -->|"MISS"| M1["Gemini 2.0 Flash"]
+    INPUT --> ROUTE{Route Type}
     
-    M1 -->|Success| STORE["Cache Result<br/>(24hr TTL)"]
-    M1 -->|"Quota Error"| M2["Gemini 1.5 Flash"]
+    ROUTE -->|"/api/ai/symptoms"| SYM["POST /api/ai/symptoms<br/>Gemini 1.5-Flash<br/>Structured output via Zod"]
+    ROUTE -->|"/api/ai/chat"| CHAT["POST /api/ai/chat<br/>Gemini 1.5-Flash<br/>Conversational"]
     
-    M2 -->|Success| STORE
-    M2 -->|"Quota Error"| M3["Groq Llama 3.3 70B"]
+    SYM --> RESULT["{ urgency, specializations,<br/>redFlags, followUpQuestions }"]
+    CHAT --> REPLY["{ reply: string }"]
     
-    M3 -->|Success| STORE
-    M3 -->|"All Failed"| ERROR["Error Response"]
-    
-    STORE --> RESULT
+    EMBED["Background / On-demand<br/>Gemini text-embedding-004<br/>Doctor profile embeddings"] --> PGVEC["pgvector in Neon<br/>Stored as Float[]"]
+    PGVEC -->|"Semantic search"| DOCTORS["GET /api/doctors<br/>Ranked by cosine similarity"]
 ```
+
+**Models Used:**
+
+| Use Case | Model | SDK Method |
+|----------|-------|------------|
+| Symptom Analysis | `gemini-1.5-flash` | `generateObject` (structured Zod) |
+| Chat Assistant | `gemini-1.5-flash` | `generateText` (conversational) |
+| Doctor Embeddings | `text-embedding-004` | `embed` |
 
 ---
 
-## Multi-Model Cascade
+## Symptom Analysis
 
-### Model Selection Rationale
+### Endpoint: `POST /api/ai/symptoms`
 
-| Priority | Model | Provider | Free Tier | Strengths |
-|----------|-------|----------|-----------|-----------|
-| 1️⃣ Primary | Gemini 2.0 Flash | Google | 15 RPM, 1,500 RPD, 1M TPM | Best free tier in 2025, multimodal, fast |
-| 2️⃣ Fallback | Gemini 1.5 Flash | Google | 15 RPM, 1,500 RPD, 1M TPM | Separate quota pool from 2.0 |
-| 3️⃣ Emergency | Llama 3.3 70B | Groq | 30 RPM, 6,000 RPD, 100K TPM | Fastest inference speed |
-| 🏠 Local | Llama 3.2 3B | Ollama | Self-hosted, unlimited | Offline testing, zero cost |
+Uses `generateObject` with a Zod schema for reliable structured output — no JSON parsing errors.
 
-**Combined Free Daily Capacity:** ~9,000 AI requests/day
-
-### Implementation Pattern
+### Implementation
 
 ```typescript
+// src/app/api/ai/symptoms/route.ts
 import { generateObject } from 'ai';
 import { google } from '@ai-sdk/google';
-import { createGroq } from '@ai-sdk/groq';
 import { z } from 'zod';
 
 const SymptomAnalysisSchema = z.object({
-  symptoms: z.array(z.string()).describe('Extracted symptom list'),
+  symptoms: z.array(z.string()).describe('Extracted symptoms list'),
   urgency: z.enum(['LOW', 'MODERATE', 'HIGH', 'EMERGENCY']),
-  specializations: z.array(z.string()).describe('Ranked specialist types'),
-  bodySystem: z.string(),
-  redFlags: z.array(z.string()),
+  specializations: z.array(z.string()).describe('Recommended specialists, ranked'),
+  bodySystem: z.string().describe('Primary body system affected'),
+  redFlags: z.array(z.string()).describe('Warning signs requiring immediate attention'),
   followUpQuestions: z.array(z.string()).optional(),
 });
 
-const MODELS = [
-  google('gemini-2.0-flash'),
-  google('gemini-1.5-flash'),
-  createGroq()('llama-3.3-70b-versatile'),
-];
+const { object } = await generateObject({
+  model: google('gemini-1.5-flash'),
+  schema: SymptomAnalysisSchema,
+  system: SYMPTOM_SYSTEM_PROMPT,
+  prompt: userInput,
+  temperature: 0.1, // Low temperature for medical accuracy
+});
+```
 
-async function analyzeSymptoms(input: string) {
-  for (const model of MODELS) {
-    try {
-      const { object } = await generateObject({
-        model,
-        schema: SymptomAnalysisSchema,
-        system: SYSTEM_PROMPT,
-        prompt: input,
-        temperature: 0.1,
-      });
-      return object;
-    } catch (error) {
-      console.warn(`Model failed, trying next...`, error);
-      continue;
-    }
-  }
-  throw new Error('All AI models exhausted');
+### Urgency Classification
+
+| Level | Criteria | UI Action |
+|-------|----------|-----------|
+| `LOW` | Non-urgent, can wait days | Standard booking flow |
+| `MODERATE` | Should see doctor within 24–48h | Priority flag shown |
+| `HIGH` | Needs attention today | Urgent tag + same-day filter |
+| `EMERGENCY` | Life-threatening symptoms | Emergency CTA: "Call 112" |
+
+---
+
+## Chat Assistant
+
+### Endpoint: `POST /api/ai/chat`
+
+The floating `AIChatButton` (bottom-right on all pages) provides a persistent health conversation. History is passed on each request for multi-turn context.
+
+### Implementation
+
+```typescript
+// src/app/api/ai/chat/route.ts
+import { generateText } from 'ai';
+import { google } from '@ai-sdk/google';
+
+const { text } = await generateText({
+  model: google('gemini-1.5-flash'),
+  system: HEALTH_CHAT_SYSTEM_PROMPT,
+  messages: [
+    ...history,            // Previous turns from client
+    { role: 'user', content: message }
+  ],
+  maxTokens: 512,
+  temperature: 0.3,
+});
+```
+
+### Chat System Prompt
+
+```
+You are a helpful health assistant for MedConnect, an Indian healthcare platform.
+Your role: answer general health questions, explain medical terms, help patients
+prepare for appointments, and recommend when to seek care.
+
+RULES:
+1. You are NOT diagnosing. Remind users to consult a doctor for medical decisions.
+2. For emergency symptoms (chest pain, severe bleeding, loss of consciousness),
+   always recommend calling 112 or going to the nearest emergency room.
+3. Keep responses concise and in plain language.
+4. Support English. If user writes in another language, respond in that language.
+5. Never recommend specific medications or dosages.
+```
+
+---
+
+## Doctor Embeddings
+
+Doctor profiles are embedded using **Gemini `text-embedding-004`** to enable semantic search — matching symptoms to doctors beyond keyword matching.
+
+### What Gets Embedded
+
+```typescript
+const profileText = [
+  doctor.specializations.join(', '),
+  doctor.about || '',
+  doctor.qualifications.join(', '),
+].join(' ');
+```
+
+### Storage
+
+Embeddings are stored in the `DoctorProfile` model (or a separate `Embedding` table) as a `Float[]` array, queried via pgvector's cosine similarity operator (`<=>`) in Neon PostgreSQL.
+
+### Embedding Generation
+
+```typescript
+// src/lib/embeddings.ts
+import { google } from '@ai-sdk/google';
+import { embed } from 'ai';
+
+export async function generateEmbedding(text: string): Promise<number[]> {
+  const { embedding } = await embed({
+    model: google.textEmbeddingModel('text-embedding-004'),
+    value: text,
+  });
+  return embedding;
 }
 ```
 
-### Error Handling
+### Semantic Doctor Search
 
-| Error Type | Action |
-|-----------|--------|
-| Rate limit (429) | Try next model in cascade |
-| Quota exceeded | Try next model |
-| Timeout (>10s) | Try next model |
-| Schema validation fail | Retry same model once, then next |
-| All models fail | Return 503 with graceful error message |
-
----
-
-## Caching Strategy
-
-### Cache Architecture
-
-```
-Patient Input → Normalize (lowercase, trim) → MD5 Hash → Redis Key
-```
-
-### Cache Layers
-
-| Layer | Key Pattern | TTL | Hit Rate |
-|-------|-------------|-----|----------|
-| **Seeded Common** | `symptoms:{hash}` | 7 days | ~30% of all queries |
-| **AI Response** | `symptoms:{hash}` | 24 hours | ~40% of remaining |
-| **Total Cache** | — | — | **~70%** |
-
-### Common Symptom Seed Data
-
-```typescript
-const COMMON_MAPPINGS = {
-  'fever': { specializations: ['General Physician'], urgency: 'LOW' },
-  'chest pain': { specializations: ['Cardiologist'], urgency: 'HIGH' },
-  'headache': { specializations: ['General Physician', 'Neurologist'], urgency: 'LOW' },
-  'skin rash': { specializations: ['Dermatologist'], urgency: 'LOW' },
-  'tooth pain': { specializations: ['Dentist'], urgency: 'MODERATE' },
-  // ... 50+ common mappings
-};
-```
-
-### Redis Configuration
-
-```
-Provider: Upstash Redis (serverless)
-Free Tier: 10K commands/day, 256MB
-Connection: REST API (works from Edge/Serverless)
-```
-
----
-
-## Embedding & Vector Search
-
-### Doctor Profile Embeddings
-
-Each doctor profile is embedded using **Gemini text-embedding-004** (free with API key).
-
-**What gets embedded:**
-```
-"{specializations} {symptoms} {about} {qualifications}"
-```
-
-**Storage:** `pgvector` extension in Supabase PostgreSQL (768-dimensional vectors).
-
-### Composite Doctor Ranking Score
-
-```
-Score = spec_match × 0.30    (specialization relevance)
-      + rating × 0.25        (doctor rating)
-      + proximity × 0.20     (distance to patient)
-      + availability × 0.15  (has slots in next 48h)
-      + price × 0.10         (consultation fee inverse)
-```
-
-### Search Query Flow
+When a patient searches with a symptom description (e.g., "knee pain"), the query is embedded and compared against all doctor embeddings:
 
 ```sql
-SELECT d.*,
-  -- Text similarity (pg_trgm)
-  similarity(d.name || ' ' || d.specializations, $query) AS text_score,
-  
-  -- Semantic similarity (pgvector)
-  1 - (d.embedding <=> $query_embedding) AS semantic_score,
-  
-  -- Distance (PostGIS)
-  ST_Distance(d.location, ST_MakePoint($lng, $lat)::geography) AS distance_m
-
-FROM doctor_profiles d
-WHERE
-  similarity(d.name || ' ' || d.specializations, $query) > 0.1
-  OR 1 - (d.embedding <=> $query_embedding) > 0.7
-ORDER BY
-  (text_score * 0.3 + semantic_score * 0.5 + (1 - distance_m/50000) * 0.2) DESC
+SELECT d.*, 
+  1 - (d.embedding <=> $query_embedding) AS similarity_score
+FROM "DoctorProfile" d
+WHERE 1 - (d.embedding <=> $query_embedding) > 0.65
+ORDER BY similarity_score DESC
 LIMIT 20;
 ```
+
+Combined with text search on `specializations` and `city` filters for composite ranking.
 
 ---
 
 ## Prompt Engineering
 
-### System Prompt
+### Symptom Analysis System Prompt
 
 ```
 You are a medical triage assistant for MedConnect, an Indian healthcare platform.
@@ -205,62 +192,57 @@ Your job: analyze patient symptoms and route to the right medical specialist.
 CRITICAL RULES:
 1. You are NOT diagnosing. You are ROUTING to the right specialist.
 2. Always err on the side of caution with urgency levels.
-3. If symptoms suggest emergency (chest pain + breathlessness, severe bleeding, 
-   loss of consciousness), set urgency to EMERGENCY.
-4. Support input in any language (Hindi, Tamil, Bengali, etc.)
-5. Extract specific symptoms from vague descriptions.
-6. Recommend 2-3 specializations, ranked by relevance.
+3. If symptoms suggest emergency (chest pain + breathlessness, severe bleeding,
+   loss of consciousness, stroke symptoms), set urgency to EMERGENCY.
+4. Extract specific symptoms from vague descriptions.
+5. Recommend 2–3 specializations, ranked by relevance.
+6. Specialization examples: General Physician, Cardiologist, Neurologist,
+   Orthopedic, Dermatologist, Gynecologist, ENT, Ophthalmologist, Dentist,
+   Psychiatrist, Pulmonologist, Endocrinologist, Gastroenterologist, Urologist.
+7. Keep redFlags actionable — what should the patient do RIGHT NOW.
 ```
 
-### Urgency Level Classification
+### Design Principles
 
-| Level | Criteria | Patient Action |
-|-------|----------|---------------|
-| `LOW` | Non-urgent, can wait days | Book regular appointment |
-| `MODERATE` | Should see doctor within 24-48h | Book soon, show priority flag |
-| `HIGH` | Needs medical attention today | Show urgent tag, filter by availability |
-| `EMERGENCY` | Life-threatening | Show emergency CTA: "Call 112", nearest ER |
+1. **Low temperature (0.1)** for symptom analysis — medical accuracy over creativity
+2. **Structured output via Zod** — no JSON parsing failures in production
+3. **Conversational (0.3)** for chat — warmer, more natural responses
+4. **System prompt injection** — clear role boundaries prevent hallucination of diagnoses
+5. **Max tokens capped** at 512 for chat responses — keeps answers actionable, not overwhelming
 
 ---
 
-## Voice Input Integration
+## Error Handling
 
-### Web Speech API (Browser-Native)
+| Scenario | Behavior |
+|----------|----------|
+| Gemini quota exceeded (429) | Return 503 with `{ error: "AI service temporarily unavailable" }` |
+| Schema validation failure | Return 400 with validation details |
+| Empty symptoms input | Return 400 immediately (no AI call) |
+| Timeout (>15s) | Return 504 |
 
-```typescript
-const recognition = new webkitSpeechRecognition();
-recognition.continuous = false;
-recognition.interimResults = true;
-recognition.lang = 'hi-IN'; // Hindi, or 'en-IN' for English
-
-recognition.onresult = (event) => {
-  const transcript = event.results[0][0].transcript;
-  // Send transcript to AI symptom analyzer
-};
-```
-
-**Supported Languages:** English, Hindi, Tamil, Telugu, Bengali, Marathi + 100+ more.
-
-**Cost:** $0 (browser-native, no server processing)
+> **Note:** The original architecture planned a multi-model cascade (Gemini → Groq → Ollama). The current implementation uses Gemini exclusively. Groq fallback can be re-enabled by installing `@ai-sdk/groq` and adding cascade logic in `route.ts`.
 
 ---
 
 ## Cost Analysis
 
-### Free Tier Capacity (Monthly)
+### Free Tier Capacity (Gemini)
 
-| Resource | Limit | Usage @ 1K users | Headroom |
-|----------|-------|-------------------|----------|
-| Gemini 2.0 Flash | 45K req/month | ~9K (after cache) | 36K |
-| Gemini 1.5 Flash | 45K req/month | ~0 (overflow only) | 45K |
-| Groq | 180K req/month | ~0 (emergency only) | 180K |
-| Upstash Redis | 300K cmds/month | ~50K | 250K |
-| **Total AI requests** | **270K/month** | **~9K/month** | **261K** |
+| Resource | Gemini 1.5-Flash Free Tier |
+|----------|---------------------------|
+| Requests per minute | 15 RPM |
+| Requests per day | 1,500 RPD |
+| Tokens per minute | 1M TPM |
+
+At **1,500 symptom analyses/day** and **chat messages**, the free tier supports approximately:
+- ~500 unique patients/day running symptom analysis
+- Unlimited chat messages (cached at client side between requests)
 
 ### When to Upgrade
 
-| Trigger | Estimated Users | Solution | Cost |
-|---------|-----------------|----------|------|
-| Redis 10K cmds/day hit | ~3K users | Upstash pay-as-you-go | ~$10/mo |
-| Gemini RPD exhausted | ~5K users | Add paid Gemini credits | ~$20/mo |
-| Need faster responses | ~10K users | Dedicated Groq plan | ~$50/mo |
+| Trigger | Action | Cost |
+|---------|--------|------|
+| >1,500 AI requests/day | Add paid Gemini credits | ~$0.075/1M tokens |
+| Need faster responses | Upgrade to Gemini Pro | ~$3.50/1M tokens |
+| Cache common queries | Add Redis (Upstash) | ~$0/free → $10/mo |

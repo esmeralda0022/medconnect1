@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { 
   useHMSActions, 
   useHMSStore, 
@@ -9,8 +9,7 @@ import {
   selectLocalPeer,
   selectPeers,
   selectIsLocalAudioEnabled,
-  selectIsLocalVideoEnabled,
-  HMSVideoTrack
+  selectIsLocalVideoEnabled
 } from "@100mslive/react-sdk";
 
 import { Video, VideoOff, Mic, MicOff, PhoneOff, Loader2 } from "lucide-react";
@@ -47,7 +46,9 @@ function VideoRoom({ roomId, role }: { roomId: string, role: "host" | "guest" })
     return () => {
       if (isConnected) hmsActions.leave();
     };
-  }, [roomId, isConnected, hmsActions]);
+  }, [roomId, role, isConnected, hmsActions]);
+
+  const peers = useHMSStore(selectPeers);
 
   if (!isConnected) {
     return (
@@ -58,7 +59,6 @@ function VideoRoom({ roomId, role }: { roomId: string, role: "host" | "guest" })
     );
   }
 
-  const peers = useHMSStore(selectPeers);
   const remotePeer = peers.find(p => !p.isLocal);
 
   return (
@@ -87,7 +87,7 @@ function VideoRoom({ roomId, role }: { roomId: string, role: "host" | "guest" })
           zIndex: 10
         }}
       >
-         <VideoTile peer={localPeer} isLocal={true} />
+         <VideoTile peer={localPeer || null} isLocal={true} />
       </div>
 
       {/* CONTROLS */}
@@ -114,7 +114,7 @@ function VideoRoom({ roomId, role }: { roomId: string, role: "host" | "guest" })
   );
 }
 
-function VideoTile({ peer, isLocal }: { peer: any, isLocal: boolean }) {
+function VideoTile({ peer, isLocal }: { peer: { id?: string; name?: string; isLocal?: boolean } | null, isLocal: boolean }) {
   const hmsActions = useHMSActions();
   const videoTrack = useHMSStore(selectVideoTrackByPeerID(peer?.id || ""));
   const videoRef = (el: HTMLVideoElement | null) => {
@@ -138,7 +138,7 @@ function VideoTile({ peer, isLocal }: { peer: any, isLocal: boolean }) {
         </div>
       )}
       <div style={{ position: "absolute", bottom: "0.5rem", left: "0.75rem", padding: "2px 8px", background: "rgba(0,0,0,0.5)", borderRadius: "4px", fontSize: "0.7rem", color: "white" }}>
-        {isLocal ? "You" : peer.name}
+        {isLocal ? "You" : peer?.name}
       </div>
     </div>
   );

@@ -81,6 +81,7 @@ model User {
   auditLogs             AuditLog[]
   waSession             WaSession?
   medicalRecords        MedicalRecord[] @relation("PatientRecords")
+  patientDocuments      HealthDocument[] @relation("PatientDocuments")
 
   @@index([supabaseId])
   @@index([phone])
@@ -343,3 +344,24 @@ model WaSession {
 
   @@index([phone])
 }
+
+// ─── Health Document (Patient Vault) ─────────────────────────────────────────
+
+model HealthDocument {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  patientId String
+  patient   User   @relation("PatientDocuments", fields: [patientId], references: [id])
+
+  title       String
+  type        String // "LAB_REPORT", "PRESCRIPTION", "SCAN", "OTHER"
+  fileUrl     String
+  date        DateTime @default(now())
+  notes       String?
+
+  @@index([patientId])
+  @@index([createdAt])
+}
+

@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     const order = await razorpay.orders.create({
       amount: Math.round(fee * 100),
       currency: "INR",
-      receipt: `receipt_${slotId}_${Date.now()}`,
+      receipt: `r_${Date.now()}_${slotId.slice(-8)}`,
       notes: {
         doctorId,
         slotId,

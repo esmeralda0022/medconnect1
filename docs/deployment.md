@@ -1,318 +1,267 @@
 # Deployment Guide — MedConnect
 
-> Zero-cost deployment to production with Vercel + Supabase.
+> Step-by-step guide to deploy MedConnect on Vercel + Neon PostgreSQL.
 
 ---
 
 ## Table of Contents
 
 - [Prerequisites](#prerequisites)
-- [Development Setup](#development-setup)
+- [Local Development Setup](#local-development-setup)
 - [Production Deployment](#production-deployment)
-- [Environment Variables](#environment-variables)
-- [Database Migration](#database-migration)
-- [Cost Projections](#cost-projections)
-- [Monitoring Setup](#monitoring-setup)
-- [Rollback Strategy](#rollback-strategy)
+- [Environment Variables Reference](#environment-variables-reference)
+- [Database Setup](#database-setup)
+- [Third-Party Services Setup](#third-party-services-setup)
 
 ---
 
 ## Prerequisites
 
-| Tool | Version | Purpose |
+| Tool | Version | Install |
 |------|---------|---------|
-| Node.js | 18+ | Runtime |
-| Bun | 1.0+ | Package manager & runtime |
-| Git | Latest | Version control |
+| Node.js | 18+ | [nodejs.org](https://nodejs.org) |
+| npm | 9+ | Included with Node.js |
+| Git | Latest | [git-scm.com](https://git-scm.com) |
 
-### Required Accounts (All Free Tier)
+### Required Accounts
 
-| Service | Sign Up | Purpose |
-|---------|---------|---------|
-| [Supabase](https://supabase.com) | GitHub login | Database, Auth, Storage |
-| [Vercel](https://vercel.com) | GitHub login | Hosting |
-| [Google AI Studio](https://aistudio.google.com) | Google account | Gemini API key |
-| [Groq](https://console.groq.com) | Email | Fallback AI API key |
-| [Upstash](https://upstash.com) | GitHub login | Redis cache |
-
-### Optional Accounts
-
-| Service | Purpose | When Needed |
-|---------|---------|-------------|
-| [Razorpay](https://razorpay.com) | Payments | When enabling paid bookings |
-| [Resend](https://resend.com) | Email | When enabling email notifications |
-| [Daily.co](https://daily.co) | Video | When enabling video consultations |
-| [Sentry](https://sentry.io) | Error tracking | Production monitoring |
-| [PostHog](https://posthog.com) | Analytics | User behavior tracking |
+| Service | Sign Up | Purpose | Cost |
+|---------|---------|---------|------|
+| [Neon](https://neon.tech) | GitHub/Google | PostgreSQL database | Free |
+| [Vercel](https://vercel.com) | GitHub | Hosting | Free |
+| [Google AI Studio](https://aistudio.google.com) | Google account | Gemini API key | Free |
+| [100ms.live](https://www.100ms.live) | Email | Video consultations | Free (10K mins/mo) |
+| [Razorpay](https://razorpay.com) | Email + business | Payments | Free (2% per transaction) |
 
 ---
 
-## Development Setup
+## Local Development Setup
+
+### 1. Clone & Install
 
 ```bash
-# 1. Clone repository
-git clone https://github.com/your-org/medconnect.git
-cd medconnect
+git clone https://github.com/ghoshsurya/MedConnect.git
+cd MedConnect
 
-# 2. Install dependencies
-bun install
+# Install dependencies (--legacy-peer-deps resolves peer conflicts)
+npm install --legacy-peer-deps
+```
 
-# 3. Create environment file
+### 2. Configure Environment
+
+```bash
 cp .env.example .env
-# Minimum: DATABASE_URL=file:./prisma/db/dev.db
+```
 
-# 4. Generate Prisma client
-bun run db:generate
+Edit `.env` with your credentials (see [Environment Variables Reference](#environment-variables-reference)).
 
-# 5. Push schema to SQLite
-bun run db:push
+**Minimum for local dev (no payments/video):**
+```env
+DATABASE_URL="postgresql://..."        # Neon pooled URL
+DIRECT_URL="postgresql://..."          # Neon direct URL
+NEXTAUTH_SECRET="your-random-secret"
+NEXTAUTH_URL="http://localhost:3000"
+GOOGLE_AI_API_KEY="your-gemini-key"
+```
 
-# 6. Start dev server
-bun run dev
-# → http://localhost:3000
+### 3. Set Up Database
 
-# 7. Seed sample data (optional)
-curl -X POST http://localhost:3000/api/seed
+```bash
+# Generate Prisma client
+npx prisma generate
+
+# Push schema to Neon (creates all tables)
+npx prisma db push
+
+# (Optional) Seed sample data
+npm run db:seed
+```
+
+### 4. Start Development Server
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### 5. Open Prisma Studio (Optional)
+
+```bash
+npm run db:studio
+# → http://localhost:5555
 ```
 
 ---
 
 ## Production Deployment
 
-### Step 1: Create Supabase Project
+### Deploy to Vercel
 
-1. Go to [supabase.com](https://supabase.com) → New Project
-2. Choose region closest to your users (Asia South for India)
-3. Save the generated database password
-4. Enable extensions in SQL Editor:
+**Option A: GitHub Integration (Recommended)**
 
-```sql
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE EXTENSION IF NOT EXISTS unaccent;
-CREATE EXTENSION IF NOT EXISTS postgis;
-CREATE EXTENSION IF NOT EXISTS vector;
-```
+1. Push your code to GitHub
+2. Go to [vercel.com/new](https://vercel.com/new)
+3. Import your GitHub repository
+4. Add all environment variables (see below)
+5. Click **Deploy**
 
-### Step 2: Update Prisma for PostgreSQL
-
-Edit `prisma/schema.prisma`:
-
-```prisma
-datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
-}
-```
-
-### Step 3: Deploy to Vercel
+**Option B: Vercel CLI**
 
 ```bash
-# Install Vercel CLI
-bun add -g vercel
-
-# Login
+npm install -g vercel
 vercel login
-
-# Deploy
 vercel --prod
 ```
 
-Or connect via Vercel Dashboard → Import Git Repository.
+### Post-Deployment
 
-### Step 4: Configure Environment Variables
-
-In Vercel Dashboard → Settings → Environment Variables, add all variables from the [Environment Variables](#environment-variables) section.
-
-### Step 5: Run Database Migration
+After first deployment, run database migrations:
 
 ```bash
-# From local machine with DIRECT_URL pointing to Supabase
-bunx prisma migrate deploy
+# Using Vercel CLI (runs in production environment)
+vercel env pull .env.production
+npx prisma migrate deploy
 ```
 
-### Step 6: Setup Supabase Auth
-
-1. Supabase Dashboard → Authentication → Providers
-2. Enable **Phone** (configure Twilio/MessageBird)
-3. Enable **Google** OAuth (add client ID/secret)
-4. Set redirect URLs: `https://your-domain.vercel.app/**`
-
-### Step 7: Verify Deployment
-
+Or from your local machine with `DIRECT_URL` set:
 ```bash
-# Check app loads
-curl -I https://your-domain.vercel.app
-
-# Check API health
-curl https://your-domain.vercel.app/api
-
-# Seed production data (if needed)
-curl -X POST https://your-domain.vercel.app/api/seed
+DATABASE_URL="direct_connection_string" npx prisma migrate deploy
 ```
 
 ---
 
-## Environment Variables
+## Environment Variables Reference
 
-### Required (Production)
+### Required — Core
 
-```env
-# Database (Supabase PostgreSQL)
-DATABASE_URL="postgresql://postgres:[PASSWORD]@db.[PROJECT].supabase.co:6543/postgres?pgbouncer=true"
-DIRECT_URL="postgresql://postgres:[PASSWORD]@db.[PROJECT].supabase.co:5432/postgres"
+| Variable | Description | Where to Get |
+|----------|-------------|--------------|
+| `DATABASE_URL` | Neon pooled connection string | Neon dashboard → Connection Details → Pooled |
+| `DIRECT_URL` | Neon direct connection string | Neon dashboard → Connection Details → Direct |
+| `NEXTAUTH_SECRET` | Random 32-char string for JWT signing | `openssl rand -base64 32` |
+| `NEXTAUTH_URL` | Base URL | `http://localhost:3000` (dev) or your Vercel URL (prod) |
+| `GOOGLE_AI_API_KEY` | Gemini API key | [aistudio.google.com](https://aistudio.google.com) → API keys |
 
-# Supabase
-SUPABASE_URL="https://[PROJECT].supabase.co"
-SUPABASE_ANON_KEY="eyJ..."
-SUPABASE_SERVICE_KEY="eyJ..."
+### Required — Payments
 
-# AI
-GOOGLE_AI_API_KEY="AIza..."
-```
+| Variable | Description | Where to Get |
+|----------|-------------|--------------|
+| `RAZORPAY_KEY_ID` | Razorpay test/live key ID | Razorpay Dashboard → API Keys |
+| `RAZORPAY_KEY_SECRET` | Razorpay secret (server-side only) | Razorpay Dashboard → API Keys |
+| `NEXT_PUBLIC_RAZORPAY_KEY_ID` | Same as `RAZORPAY_KEY_ID` | (public, safe for client) |
+
+### Required — Video Consultations
+
+| Variable | Description | Where to Get |
+|----------|-------------|--------------|
+| `HMS_ACCESS_KEY` | 100ms.live access key | 100ms Dashboard → Developer → App credentials |
+| `HMS_SECRET` | 100ms.live secret | Same as above |
+| `HMS_TEMPLATE_ID` | Room template ID | 100ms Dashboard → Templates |
 
 ### Optional
 
-```env
-# AI Fallback
-GROQ_API_KEY="gsk_..."
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `GROQ_API_KEY` | Groq fallback AI (not active) | — |
+| `UPSTASH_REDIS_URL` | Redis cache for AI responses | — (no caching without this) |
+| `UPSTASH_REDIS_TOKEN` | Upstash token | — |
 
-# Cache
-UPSTASH_REDIS_URL="https://..."
-UPSTASH_REDIS_TOKEN="AX..."
+---
 
-# Payments
-RAZORPAY_KEY_ID="rzp_test_..."
-RAZORPAY_KEY_SECRET="..."
+## Database Setup
 
-# Notifications
-RESEND_API_KEY="re_..."
-WA_PHONE_ID="..."
-WA_ACCESS_TOKEN="..."
-WA_VERIFY_TOKEN="..."
+### Neon PostgreSQL
 
-# Video
-DAILY_API_KEY="..."
+1. Sign up at [neon.tech](https://neon.tech)
+2. Create a new project (select region closest to your users)
+3. Under **Connection Details**, copy:
+   - **Pooled connection string** → `DATABASE_URL`
+   - **Direct connection string** → `DIRECT_URL`
+4. Enable pgvector extension (for doctor embeddings):
+   ```sql
+   CREATE EXTENSION IF NOT EXISTS vector;
+   ```
+   Run this in the Neon SQL editor.
 
-# Monitoring
-SENTRY_DSN="https://...@sentry.io/..."
-POSTHOG_KEY="phc_..."
-NEXT_PUBLIC_POSTHOG_HOST="https://app.posthog.com"
+### Schema Sync
+
+```bash
+# Development (no migration files)
+npx prisma db push
+
+# Production (generates migration files — recommended for production)
+npx prisma migrate deploy
 ```
 
 ---
 
-## Database Migration
+## Third-Party Services Setup
 
-### SQLite → PostgreSQL
+### Google Gemini
 
-```bash
-# 1. Export current data (if any)
-sqlite3 prisma/db/dev.db ".dump" > backup.sql
+1. Go to [aistudio.google.com](https://aistudio.google.com)
+2. Click **Get API key** → Create API key
+3. Copy to `GOOGLE_AI_API_KEY`
+4. Free tier: 15 RPM, 1,500 RPD — sufficient for development and moderate production load
 
-# 2. Update schema provider
-# Change "sqlite" to "postgresql" in schema.prisma
+### Razorpay
 
-# 3. Generate new migration
-bunx prisma migrate dev --name init_postgresql
+1. Sign up at [razorpay.com](https://razorpay.com) (business required for live keys)
+2. Go to **Settings → API Keys**
+3. Generate test key pair for development
+4. Copy `Key ID` to `RAZORPAY_KEY_ID` and `NEXT_PUBLIC_RAZORPAY_KEY_ID`
+5. Copy `Key Secret` to `RAZORPAY_KEY_SECRET`
 
-# 4. Deploy to production
-DATABASE_URL="..." bunx prisma migrate deploy
-```
+> **Test mode:** Razorpay test cards work without real money. Use card `4111 1111 1111 1111` with any future date and CVV.
 
-### Schema Update Workflow
+### 100ms.live (Video)
 
-```bash
-# 1. Edit schema.prisma
-# 2. Generate migration
-bun run db:migrate
-# 3. Deploy
-bunx prisma migrate deploy
-# 4. Update RLS policies (if needed)
-```
+1. Sign up at [100ms.live](https://www.100ms.live)
+2. Create a new app
+3. Under **Rooms**, create a template with two roles: `host` and `guest`
+4. Go to **Developer** → copy `Access Key` and `Secret`
+5. Copy your **Template ID** from the template settings
 
----
+### Local Health Vault Storage
 
-## Cost Projections
+Health documents are stored locally in `public/uploads/`. No additional setup needed. Files are served statically by Next.js.
 
-| Milestone | Users | Monthly Cost | Revenue Needed |
-|-----------|-------|-------------|----------------|
-| **Launch** | 0 – 100 | **$0** | $0 |
-| **Traction** | 100 – 1K | **$0** | $0 |
-| **Growing** | 1K – 3K | **$0** | $0 |
-| **Scaling** | 3K – 5K | **~$50** | 50 bookings × ₹50 = ₹2,500 |
-| **Revenue** | 5K – 10K | **~$180** | 180 bookings × ₹50 |
-
-### Cost Triggers
-
-| Service | Free Limit | Upgrade Trigger | Upgrade Cost |
-|---------|-----------|-----------------|-------------|
-| Supabase DB | 500MB | >500MB data | $25/mo (Pro) |
-| Vercel | 100GB bandwidth | >100GB | $20/mo (Pro) |
-| Upstash | 10K cmds/day | >10K daily commands | ~$10/mo |
-| Daily.co | 2K mins/mo | >40 video consults/mo | $15/mo |
-| Resend | 100 emails/day | >100 daily emails | $20/mo |
-| Gemini | 1,500 RPD | RPD exceeded regularly | ~$20/mo |
+> **Production Note:** For Vercel deployments, `public/uploads/` is ephemeral (resets on redeploy). For persistent storage, migrate to cloud storage:
+> - **Vercel Blob** — Native Vercel integration, simple setup
+> - **Supabase Storage** — S3-compatible, 1GB free tier
+> - **AWS S3** — Enterprise-grade, pay-per-use
 
 ---
 
-## Monitoring Setup
+## CI/CD — GitHub Actions
 
-### 1. Sentry (Error Tracking)
+A basic CI workflow is included in `.github/workflows/`:
 
-```bash
-bun add @sentry/nextjs
-bunx @sentry/wizard@latest -i nextjs
+```yaml
+# .github/workflows/ci.yml
+name: CI
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '18' }
+      - run: npm install --legacy-peer-deps
+      - run: npm run type-check
+      - run: npm run lint
+      - run: npx prisma validate
 ```
-
-### 2. PostHog (Analytics)
-
-```bash
-bun add posthog-js
-```
-
-### 3. UptimeRobot (Uptime Monitoring)
-
-Add monitors for:
-- `https://your-domain.vercel.app` (main site)
-- `https://your-domain.vercel.app/api` (API health)
-- `https://[project].supabase.co` (database)
-
-### 4. Axiom (Logging)
-
-Configure structured logging in Edge Functions and API routes.
 
 ---
 
 ## Rollback Strategy
 
-### Vercel Rollback
-
-```bash
-# List recent deployments
-vercel ls
-
-# Rollback to previous deployment
-vercel rollback [deployment-url]
-```
-
-### Database Rollback
-
-```bash
-# Rollback last migration
-bunx prisma migrate resolve --rolled-back [migration_name]
-```
-
-### Service Fallbacks
-
-| Service | Primary | Fallback |
-|---------|---------|----------|
-| Hosting | Vercel | Cloudflare Pages |
-| Database | Supabase | Neon / Railway |
-| Auth | Supabase Auth | Clerk / Auth.js |
-| AI Primary | Gemini 2.0 Flash | Gemini 1.5 Flash |
-| AI Emergency | Groq | Ollama (self-hosted) |
-| Video | Daily.co | Jitsi Meet |
-| Redis | Upstash | In-memory LRU |
-
-> **Golden Rule:** Every service has a fallback. No single point of failure.
+| Issue | Action |
+|-------|--------|
+| Bad deployment | Vercel → Deployments → Re-deploy previous |
+| Bad schema migration | Restore Neon point-in-time backup |
+| Payment bug | Disable payment route, redirect to contact |
+| AI outage | Symptom analysis returns graceful error; site still functional |

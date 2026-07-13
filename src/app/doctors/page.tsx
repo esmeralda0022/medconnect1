@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import DoctorSearch from "@/components/doctors/DoctorSearch";
+import AIBanner from "@/components/doctors/AIBanner";
 
 export const metadata: Metadata = {
   title: "Find a Doctor — MedConnect",
@@ -33,7 +35,7 @@ export default async function DoctorsPage({
           gap: "1rem",
         }}
       >
-        <a
+        <Link
           href="/"
           style={{
             display: "flex",
@@ -49,7 +51,7 @@ export default async function DoctorsPage({
           }}
         >
           🩺 MedConnect
-        </a>
+        </Link>
         <span style={{ color: "#475569", fontSize: "0.85rem" }}>/ Find Doctors</span>
       </div>
 
@@ -74,6 +76,9 @@ export default async function DoctorsPage({
               : "Search by name, specialization, or city"}
           </p>
         </div>
+
+        {/* AI Symptom Checker Banner */}
+        <AIBanner />
 
         <DoctorSearch
           initialSearch={params.q}

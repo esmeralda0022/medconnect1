@@ -99,7 +99,7 @@ export default function BookingModal({ doctor, slot, consultType, onClose }: Pro
         throw new Error("Razorpay checkout could not be loaded");
       }
 
-      const RazorpayCtor = (window as Window & { Razorpay?: new (options: any) => any }).Razorpay;
+      const RazorpayCtor = (window as Window & { Razorpay?: new (options: Record<string, unknown>) => { open: () => void; on: (event: string, handler: (response: unknown) => void) => void } }).Razorpay;
       if (!RazorpayCtor) {
         throw new Error("Razorpay checkout is unavailable");
       }
@@ -112,6 +112,7 @@ export default function BookingModal({ doctor, slot, consultType, onClose }: Pro
         name: "MedConnect",
         description: `Consultation with Dr. ${doctor.name}`,
         order_id: order.orderId,
+        image: "https://cdn-icons-png.flaticon.com/512/3004/3004416.png", // Explicit HTTPS image to prevent Mixed Content errors on localhost
         prefill: {
           name,
           contact: phone,
@@ -159,10 +160,11 @@ export default function BookingModal({ doctor, slot, consultType, onClose }: Pro
         },
       });
 
-      checkout.on("payment.failed", (response: any) => {
+      checkout.on("payment.failed", (response: unknown) => {
+        const res = response as { error?: { description?: string; reason?: string } };
         const reason =
-          response?.error?.description ||
-          response?.error?.reason ||
+          res?.error?.description ||
+          res?.error?.reason ||
           "Payment failed. Please try again.";
         setError(reason);
         setStep("form");

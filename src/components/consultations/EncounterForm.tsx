@@ -49,7 +49,7 @@ export default function EncounterForm({ appointmentId, onSuccess }: EncounterFor
     setIsSaving(true);
 
     try {
-      const response = await fetch("/api/records/create", {
+      const response = await fetch("/api/medical-records", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -49,7 +49,7 @@ export default function PatientDashboardPage() {
     return (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: "var(--surface)", gap: "1rem" }}>
         <p style={{ color: "var(--text-secondary)", fontSize: "1rem" }}>Your session has expired. Please log in again.</p>
-        <a href="/login/patient" style={{ padding: "0.75rem 2rem", background: "linear-gradient(135deg,#29a3f5,#1068b1)", color: "white", borderRadius: "999px", textDecoration: "none", fontWeight: 700 }}>Go to Login</a>
+        <Link href="/login/patient" style={{ padding: "0.75rem 2rem", background: "linear-gradient(135deg,#29a3f5,#1068b1)", color: "white", borderRadius: "999px", textDecoration: "none", fontWeight: 700 }}>Go to Login</Link>
       </div>
     );
   }

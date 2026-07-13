@@ -23,7 +23,7 @@ Make sure you have these installed:
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/ghoshsurya/MedConnect.git
+git clone https://github.com/uttamrajgvp/MedConnect.git
 cd MedConnect
 ```
 

@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
 import { useState, useEffect, useCallback } from "react";
 import { Search, MapPin, Star, Clock, IndianRupee, Filter, Loader2, SlidersHorizontal } from "lucide-react";
@@ -191,6 +192,8 @@ export default function DoctorSearch({ initialSearch, initialSpecialization, ini
   const [search, setSearch] = useState(initialSearch || "");
   const [specialization, setSpecialization] = useState(initialSpecialization || "All");
   const [city, setCity] = useState(initialCity || "");
+  const [maxFee, setMaxFee] = useState("");
+  const [minExp, setMinExp] = useState("");
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -203,6 +206,8 @@ export default function DoctorSearch({ initialSearch, initialSpecialization, ini
       if (search) params.set("q", search);
       if (specialization && specialization !== "All") params.set("specializations", specialization);
       if (city) params.set("city", city);
+      if (maxFee) params.set("maxFee", maxFee);
+      if (minExp) params.set("minExperience", minExp);
 
       const res = await fetch(`/api/doctors/search?${params}`);
       const json = await res.json();
@@ -226,7 +231,7 @@ export default function DoctorSearch({ initialSearch, initialSpecialization, ini
     } finally {
       setIsLoading(false);
     }
-  }, [search, specialization, city]);
+  }, [search, specialization, city, maxFee, minExp]);
 
 
   useEffect(() => {
@@ -273,17 +278,17 @@ export default function DoctorSearch({ initialSearch, initialSpecialization, ini
               alignItems: "center",
               gap: "0.4rem",
               padding: "0.4rem 0.9rem",
-              background: showFilters ? "rgba(41,163,245,0.15)" : "rgba(255,255,255,0.06)",
-              border: `1px solid ${showFilters ? "rgba(41,163,245,0.4)" : "rgba(255,255,255,0.1)"}`,
+              background: showFilters || city || maxFee || minExp ? "rgba(41,163,245,0.15)" : "rgba(255,255,255,0.06)",
+              border: `1px solid ${showFilters || city || maxFee || minExp ? "rgba(41,163,245,0.4)" : "rgba(255,255,255,0.1)"}`,
               borderRadius: "0.5rem",
-              color: showFilters ? "#29a3f5" : "#94a3b8",
+              color: showFilters || city || maxFee || minExp ? "#29a3f5" : "#94a3b8",
               fontSize: "0.82rem",
               cursor: "pointer",
               flexShrink: 0,
             }}
           >
             <SlidersHorizontal size={14} />
-            Filters
+            Filters {(city || maxFee || minExp) && `(${[city, maxFee, minExp].filter(Boolean).length})`}
           </button>
         </div>
 
@@ -324,6 +329,63 @@ export default function DoctorSearch({ initialSearch, initialSpecialization, ini
                 }}
               />
             </div>
+            <div style={{ flex: "1", minWidth: "160px" }}>
+              <label style={{ display: "block", fontSize: "0.78rem", color: "#64748b", marginBottom: "0.4rem" }}>
+                Max Fee (₹)
+              </label>
+              <input
+                type="number"
+                value={maxFee}
+                onChange={(e) => setMaxFee(e.target.value)}
+                placeholder="e.g. 1000"
+                style={{
+                  width: "100%",
+                  padding: "0.5rem 0.75rem",
+                  background: "rgba(255,255,255,0.04)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  borderRadius: "0.5rem",
+                  color: "#f0f6ff",
+                  fontSize: "0.875rem",
+                  outline: "none",
+                }}
+              />
+            </div>
+            <div style={{ flex: "1", minWidth: "160px" }}>
+              <label style={{ display: "block", fontSize: "0.78rem", color: "#64748b", marginBottom: "0.4rem" }}>
+                Min Experience (Yrs)
+              </label>
+              <input
+                type="number"
+                value={minExp}
+                onChange={(e) => setMinExp(e.target.value)}
+                placeholder="e.g. 5"
+                style={{
+                  width: "100%",
+                  padding: "0.5rem 0.75rem",
+                  background: "rgba(255,255,255,0.04)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  borderRadius: "0.5rem",
+                  color: "#f0f6ff",
+                  fontSize: "0.875rem",
+                  outline: "none",
+                }}
+              />
+            </div>
+            <button
+              onClick={() => { setCity(""); setMaxFee(""); setMinExp(""); }}
+              style={{
+                padding: "0.5rem 1rem",
+                background: "rgba(239,68,68,0.1)",
+                border: "1px solid rgba(239,68,68,0.2)",
+                borderRadius: "0.5rem",
+                color: "#ef4444",
+                fontSize: "0.85rem",
+                cursor: "pointer",
+                height: "38px"
+              }}
+            >
+              Clear
+            </button>
           </div>
         )}
       </div>

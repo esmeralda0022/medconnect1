@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useState } from "react";
 import { Star, MapPin, Clock, IndianRupee, Shield, Calendar, Phone, Video } from "lucide-react";
@@ -90,9 +91,9 @@ export default function DoctorProfile({ doctor }: { doctor: Doctor }) {
           color: "#64748b",
         }}
       >
-        <a href="/" style={{ color: "#64748b", textDecoration: "none" }}>🩺 MedConnect</a>
+        <Link href="/" style={{ color: "#64748b", textDecoration: "none" }}>🩺 MedConnect</Link>
         <span>/</span>
-        <a href="/doctors" style={{ color: "#64748b", textDecoration: "none" }}>Doctors</a>
+        <Link href="/doctors" style={{ color: "#64748b", textDecoration: "none" }}>Doctors</Link>
         <span>/</span>
         <span style={{ color: "#94a3b8" }}>Dr. {doctor.name}</span>
       </div>

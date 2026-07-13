@@ -1,0 +1,9 @@
+UML Diagram
+Class Diagram
+DFD All Level
+Sequence Diagram
+Application Flow
+File Structure
+
+
+node -e "require('bcryptjs').hash('patient@123', 10).then(console.log)"

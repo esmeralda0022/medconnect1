@@ -93,7 +93,7 @@ export default function SlotPicker({ doctorId }: Props) {
         throw new Error("Razorpay checkout could not be loaded");
       }
 
-      const RazorpayCtor = (window as Window & { Razorpay?: new (options: any) => any }).Razorpay;
+      const RazorpayCtor = (window as Window & { Razorpay?: new (options: Record<string, unknown>) => { open: () => void; on: (event: string, handler: (response: unknown) => void) => void } }).Razorpay;
       if (!RazorpayCtor) {
         throw new Error("Razorpay checkout is unavailable");
       }
@@ -104,8 +104,9 @@ export default function SlotPicker({ doctorId }: Props) {
         amount: order.amount,
         currency: order.currency,
         name: "MedConnect",
-        description: "Consultation booking",
+        description: `Consultation with Dr. ${order.doctorName || ""}`,
         order_id: order.orderId,
+        image: "https://cdn-icons-png.flaticon.com/512/3004/3004416.png",
         theme: { color: "#29a3f5" },
         handler: async (response: {
           razorpay_payment_id: string;
@@ -135,10 +136,11 @@ export default function SlotPicker({ doctorId }: Props) {
         },
       });
 
-      checkout.on("payment.failed", (response: any) => {
+      checkout.on("payment.failed", (response: unknown) => {
+        const res = response as { error?: { description?: string; reason?: string } };
         const reason =
-          response?.error?.description ||
-          response?.error?.reason ||
+          res?.error?.description ||
+          res?.error?.reason ||
           "Payment failed. Please try again.";
         setError(reason);
       });

@@ -43,7 +43,10 @@ export async function POST(request: NextRequest) {
       if (!slot.isAvailable) throw new Error("Slot is already booked");
       if (slot.doctorId !== doctorId) throw new Error("Slot does not belong to this doctor");
 
-      const doctor = await tx.doctorProfile.findUnique({ where: { id: doctorId } });
+      const doctor = await tx.doctorProfile.findUnique({ 
+        where: { id: doctorId },
+        include: { user: true }
+      });
       if (!doctor) throw new Error("Doctor not found");
 
       const fee =
@@ -81,10 +84,24 @@ export async function POST(request: NextRequest) {
           },
         },
       });
-      return appointment;
+      
+      return { appointment, doctor, slot };
     });
 
-    return NextResponse.json({ data: result }, { status: 201 });
+    // Send asynchronous email notification (doesn't block response)
+    import("@/lib/notifications").then(({ sendAppointmentConfirmation }) => {
+      sendAppointmentConfirmation({
+        id: result.appointment.id,
+        patientName: authUser.name,
+        patientEmail: authUser.email,
+        doctorName: result.doctor.user.name,
+        date: result.slot.date.toISOString().split("T")[0],
+        time: `${result.slot.startTime} - ${result.slot.endTime}`,
+        type: type,
+      }).catch(err => console.error("Error sending confirmation:", err));
+    });
+
+    return NextResponse.json({ data: result.appointment }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/booking]", error);
     return NextResponse.json({ error: error instanceof Error ? error.message : "Booking failed" }, { status: 400 });

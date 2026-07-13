@@ -8,12 +8,15 @@ export async function GET(
   try {
     const { id } = await params;
 
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
     const doctor = await db.doctorProfile.findUnique({
       where: { id },
       include: {
         user: { select: { name: true, avatar: true, phone: true, email: true } },
         slots: {
-          where: { isAvailable: true, isBlocked: false, date: { gte: new Date() } },
+          where: { isAvailable: true, isBlocked: false, date: { gte: today } },
           orderBy: [{ date: "asc" }, { startTime: "asc" }],
           take: 30,
         },

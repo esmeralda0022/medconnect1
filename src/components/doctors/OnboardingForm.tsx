@@ -33,7 +33,7 @@ export default function OnboardingForm({ onSuccess }: { onSuccess: () => void })
   const [isLoading, setIsLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<OnboardingData>({
+  const { register, handleSubmit, setValue, watch, trigger, formState: { errors } } = useForm<OnboardingData>({
     resolver: zodResolver(OnboardingSchema),
     defaultValues: {
       specializations: [],
@@ -64,7 +64,16 @@ export default function OnboardingForm({ onSuccess }: { onSuccess: () => void })
     }
   };
 
-  const nextStep = () => setStep((s: number) => s + 1);
+  const nextStep1 = async () => {
+    const valid = await trigger(["registrationNumber", "experience"]);
+    if (valid) setStep(2);
+  };
+
+  const nextStep2 = async () => {
+    const valid = await trigger(["specializations", "qualifications", "about"]);
+    if (valid) setStep(3);
+  };
+
   const prevStep = () => setStep((s: number) => s - 1);
 
   return (
@@ -108,7 +117,7 @@ export default function OnboardingForm({ onSuccess }: { onSuccess: () => void })
                   {errors.experience && <span style={{ color: "#ef4444", fontSize: "0.8rem" }}>{errors.experience.message}</span>}
                 </div>
 
-                <button type="button" onClick={nextStep} className="btn-primary" style={{ width: "100%", justifyContent: "center", marginTop: "1rem" }}>
+                <button type="button" onClick={nextStep1} className="btn-primary" style={{ width: "100%", justifyContent: "center", marginTop: "1rem" }}>
                   Continue <ArrowRight size={18} />
                 </button>
               </div>
@@ -164,7 +173,7 @@ export default function OnboardingForm({ onSuccess }: { onSuccess: () => void })
 
                 <div style={{ display: "flex", gap: "1rem" }}>
                   <button type="button" onClick={prevStep} className="btn-ghost" style={{ flex: 1, justifyContent: "center" }}><ArrowLeft size={18} /> Back</button>
-                  <button type="button" onClick={nextStep} className="btn-primary" style={{ flex: 2, justifyContent: "center" }}>Continue <ArrowRight size={18} /></button>
+                  <button type="button" onClick={nextStep2} className="btn-primary" style={{ flex: 2, justifyContent: "center" }}>Continue <ArrowRight size={18} /></button>
                 </div>
               </div>
             </motion.div>

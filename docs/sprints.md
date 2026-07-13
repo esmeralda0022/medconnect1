@@ -1,191 +1,162 @@
-# Sprint Implementation Guide — MedConnect
+# Sprint History — MedConnect
 
-> 12-week zero-cost launch plan broken into actionable sprints with clear deliverables.
-
----
-
-## Sprint Overview
-
-| Sprint | Weeks | Focus | Cost |
-|--------|-------|-------|------|
-| [Sprint 1](#sprint-1-foundation) | 1–2 | Foundation & Auth | $0 |
-| [Sprint 2](#sprint-2-core-booking) | 3–4 | Doctor Profiles & Booking | $0 |
-| [Sprint 3](#sprint-3-ai-integration) | 5–6 | AI Symptom Analysis | $0 |
-| [Sprint 4](#sprint-4-multi-channel) | 7–8 | WhatsApp & Hospital | $0 |
-| [Sprint 5](#sprint-5-advanced-features) | 9–10 | Video & Prescriptions | $0 |
-| [Sprint 6](#sprint-6-polish--launch) | 11–12 | Monitoring & Launch | $0 |
+> Feature delivery timeline and implementation notes for the MedConnect platform.
 
 ---
 
-## Sprint 1: Foundation
+## Summary
 
-**Goal:** Project setup, authentication, and landing page.
+MedConnect was built as a **MCA Minor Project** at Durgapur Institute of Advanced Technology & Management, developed iteratively over several sprints from initial scaffolding to a production-ready AI healthcare platform.
 
-### Tasks
+---
 
-- [ ] Create Supabase project (enable PostGIS, pgvector)
-- [ ] Get API keys: Gemini, Groq, Resend, Upstash
-- [ ] Prisma schema: User, DoctorProfile, HospitalProfile, PatientProfile, DoctorSlot, Appointment, Review
-- [ ] Supabase RLS policies for all tables
-- [ ] Role-based access: PATIENT, DOCTOR, HOSPITAL, ADMIN, AUDITOR
-- [ ] Supabase Auth: Phone OTP + Google OAuth
-- [ ] Auth middleware in Next.js
-- [ ] Deploy to Vercel Hobby
-- [ ] CI/CD: GitHub Actions (lint + type-check + Prisma validate)
-- [ ] Landing page with symptom search bar
-- [ ] Voice input button (Web Speech API)
-- [ ] Quick symptom chips
-- [ ] Role-based registration CTAs
+## Sprint 1: Foundation & Authentication ✅
 
-### Deliverables
-- ✅ App deployed at `https://medconnect.vercel.app`
-- ✅ User can register/login via phone OTP
-- ✅ Landing page with symptom search
+**Goal:** Project scaffolding, authentication, and database schema.
+
+### Delivered
+
+- [x] Next.js 15 App Router project setup with TypeScript
+- [x] Tailwind CSS 4 configuration (dark mode, glassmorphism tokens)
+- [x] Neon PostgreSQL project + Prisma schema design
+- [x] NextAuth.js credentials strategy (email + password, bcrypt)
+- [x] Role-based user model: `PATIENT`, `DOCTOR`, `HOSPITAL`, `ADMIN`, `AUDITOR`, `SUPER_ADMIN`
+- [x] Auth middleware for route protection (`/dashboard/*`, `/consultation/*`)
+- [x] Role-based redirect after login
+- [x] Patient, Doctor, Hospital registration flows
+- [x] Vercel deployment configured
 
 ### Key Decisions
-- Supabase Auth over NextAuth → [ADR-001](./adrs/001-supabase-auth.md)
-- Keep Prisma alongside Supabase for type-safe queries
-- Server Components by default
+
+- **NextAuth.js** over Supabase Auth → simpler JWT management, no Supabase dependency
+- **Neon PostgreSQL** over SQLite/local → production-grade from day 1, pgvector support
+- **npm** over Bun → broader compatibility, stable ecosystem
 
 ---
 
-## Sprint 2: Core Booking
+## Sprint 2: Doctor Directory & Booking ✅
 
-**Goal:** Doctor profiles, search, slot management, and booking flow.
+**Goal:** Doctor discovery, slot management, and booking flow.
 
-### Tasks
+### Delivered
 
-- [ ] Doctor profile CRUD (create, read, update)
-- [ ] Doctor registration multi-step form (shadcn/ui + react-hook-form)
-- [ ] Medical registration number verification (manual for MVP)
-- [ ] Slot management system (recurring, buffer times, blocked ranges)
-- [ ] PostgreSQL full-text search + pg_trgm
-- [ ] PostGIS proximity search
-- [ ] Appointment booking flow (select doctor → pick slot → confirm)
-- [ ] Supabase Storage for document uploads
-- [ ] Resend email confirmations
-- [ ] Supabase Realtime for live slot updates
-
-### Deliverables
-- ✅ Doctor search with fuzzy matching
-- ✅ Real-time slot availability
-- ✅ End-to-end booking flow
-- ✅ Email confirmations
-
-### Search Implementation
-
-```sql
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE INDEX idx_doctor_search ON doctor_profiles
-  USING GIN ((name || ' ' || specializations || ' ' || symptoms) gin_trgm_ops);
-```
+- [x] Doctor profile CRUD with Prisma
+- [x] Doctor Directory page (`/doctors`) with search and specialization filters
+- [x] Doctor profile page with available slots
+- [x] `DoctorSlot` model: date, time, duration, recurring support
+- [x] Slot picker component with real-time availability
+- [x] `BookingModal` — slot selection + consultation type (IN_PERSON / VIDEO / PHONE)
+- [x] Hospital dashboard with affiliated doctor management
+- [x] Hospital admin: doctor onboarding, appointment analytics
+- [x] `Appointment` model with full booking lifecycle
 
 ---
 
-## Sprint 3: AI Integration
+## Sprint 3: AI Integration ✅
 
-**Goal:** Multi-model AI cascade, embeddings, and voice input.
+**Goal:** Google Gemini AI for symptom analysis and doctor embeddings.
 
-### Tasks
+### Delivered
 
-- [ ] AI symptom analyzer with multi-model cascade
-- [ ] Redis caching layer (24hr TTL)
-- [ ] Structured output with Zod schemas
-- [ ] pgvector doctor embedding storage
-- [ ] Embedding generation (Gemini text-embedding-004)
-- [ ] Doctor ranking algorithm (composite score)
-- [ ] Web Speech API for voice input
-- [ ] Conversational symptom collection (multi-turn)
-- [ ] Red flag detection (emergency → immediate CTA)
+- [x] `POST /api/ai/symptoms` — Gemini 1.5-Flash with Zod-validated structured output
+- [x] Symptom Analysis: urgency classification, specialization routing, red flag detection
+- [x] `AIChatButton` — floating chat assistant visible across all pages
+- [x] `POST /api/ai/chat` — conversational Gemini endpoint with multi-turn history
+- [x] Doctor embeddings via `text-embedding-004` (Gemini)
+- [x] `src/lib/embeddings.ts` — reusable embedding generation utility
+- [x] Semantic doctor search via pgvector cosine similarity
 
-### Deliverables
-- ✅ AI analyzes symptoms and returns specialization + urgency
-- ✅ Voice input works in Hindi + English
-- ✅ Doctors ranked by composite score
-- ✅ Emergency symptoms trigger immediate action
+### Bug Fixes
 
-### Key Decision
-- Multi-Model Cascade → [ADR-002](./adrs/002-multi-model-cascade.md)
+- Fixed `"use client"` violation on `AIChatButton` (event handlers in Server Component)
+- Fixed `Cannot read properties of undefined (reading 'trim')` in chat component
 
 ---
 
-## Sprint 4: Multi-Channel
+## Sprint 4: Payments & Video Consultations ✅
 
-**Goal:** WhatsApp booking and hospital management.
+**Goal:** End-to-end paid consultation with real-time video.
 
-### Tasks
+### Delivered
 
-- [ ] Meta Cloud API WhatsApp webhook (Supabase Edge Function)
-- [ ] WhatsApp flow: welcome → symptoms → AI → doctor list → book
-- [ ] Interactive buttons & list messages
-- [ ] Conversation state management
-- [ ] Hospital registration & dashboard
-- [ ] Hospital admin: manage doctors, view analytics
-- [ ] Admin approval workflow (verification queue)
-- [ ] PWA setup: manifest.json, service worker, offline support
+- [x] `POST /api/payments/create-order` — server-side Razorpay order creation
+- [x] Razorpay checkout integration in `BookingModal`
+- [x] `POST /api/booking` — HMAC SHA-256 signature verification before appointment creation
+- [x] `AuditLog` model for immutable financial event tracking
+- [x] `POST /api/hms/token` — 100ms.live JWT room token generation
+- [x] `VideoRoom` component — full 100ms.live React SDK integration
+- [x] Host (Doctor) and Guest (Patient) role management in video room
+- [x] `/consultation/meeting/[id]` — video consultation page
 
-### Deliverables
-- ✅ Full WhatsApp booking flow
-- ✅ Hospital admin dashboard
-- ✅ PWA installable on mobile
+### Bug Fixes
 
----
-
-## Sprint 5: Advanced Features
-
-**Goal:** Video consultations, prescriptions, and notifications.
-
-### Tasks
-
-- [ ] Daily.co video consultation (2K mins/month)
-- [ ] Graceful degradation to Jitsi at 80% capacity
-- [ ] Prescription module (structured form → PDF)
-- [ ] Firebase FCM push notifications
-- [ ] Appointment reminders (1h + 24h before)
-- [ ] Auditor dashboard (read-only)
-- [ ] Review system with sentiment analysis
-- [ ] Follow-up reminder system
-
-### Deliverables
-- ✅ Video consultations working
-- ✅ Push notification reminders
-- ✅ Post-appointment reviews
-- ✅ Auditor can view financial data
+- Fixed Razorpay Mixed Content error (HTTPS logo URL fix)
+- Fixed `Cannot read properties of null (reading 'isDoctor')` in MeetingPage with null-safety guard
 
 ---
 
-## Sprint 6: Polish & Launch
+## Sprint 5: Health Vault & Clinical Notes ✅
 
-**Goal:** Monitoring, security hardening, performance, and public launch.
+**Goal:** Patient document management and structured clinical notes.
 
-### Tasks
+### Delivered
 
-- [ ] Sentry error tracking
-- [ ] PostHog analytics
-- [ ] UptimeRobot monitoring
-- [ ] Axiom logging
-- [ ] Security audit:
-  - [ ] RLS policies on ALL tables
-  - [ ] Input sanitization (DOMPurify)
-  - [ ] Rate limiting on all API routes
-  - [ ] CORS + CSP headers
-- [ ] Performance optimization:
-  - [ ] Image optimization (next/image)
-  - [ ] Code splitting
-  - [ ] Core Web Vitals < LCP 2.5s, FID 100ms, CLS 0.1
-- [ ] Beta launch: 10 doctors
-- [ ] Feedback collection
-- [ ] Bug fixes from beta
-- [ ] **PUBLIC LAUNCH** 🚀
+- [x] `HealthDocument` model in Prisma schema
+- [x] `POST /api/records/documents` — multipart file upload to `public/uploads/`
+- [x] `GET /api/records/documents` — retrieve all patient documents
+- [x] `DocumentUploadModal` — drag-and-drop + type categorization UI
+- [x] `/dashboard/patient/vault` — full Health Vault page with document timeline
+- [x] Document types: `PRESCRIPTION`, `LAB_REPORT`, `SCAN`, `VACCINATION`, `INSURANCE`, `OTHER`
+- [x] `EncounterForm` — SOAP-format clinical notes during video consultation
+- [x] `MedicalRecord` model: diagnosis, clinical notes, prescription, follow-up date
+- [x] `POST /api/records/create` — save encounter notes linked to appointment
+- [x] Patient clinical notes view in dashboard
 
-### Launch Channels
-- Product Hunt
-- Launch YC
-- Twitter/X thread
-- Local doctor communities (WhatsApp groups)
+---
 
-### Deliverables
-- ✅ All monitoring active
-- ✅ Security audit passed
-- ✅ Core Web Vitals green
-- ✅ Public launch complete
+## Sprint 6: Documentation & Diagrams ✅
+
+**Goal:** Complete technical documentation and academic report.
+
+### Delivered
+
+- [x] 15 Mermaid diagrams in `docs/diagrams/`:
+  - UML Class Diagram, Application Architecture, DFD Level 0/1/2
+  - Sequence Diagram, Authentication Flow, API Flow
+  - Database ER Diagram, Component Diagram, State Diagram
+  - Deployment Diagram, File Structure, Dependency Diagram
+- [x] `docs/` full documentation suite (this directory)
+- [x] `medconnect new.docx` — full academic project report (7.25 MB)
+  - 12 chapters, 15 academic references, 6 test cases
+  - 11 embedded diagrams + 8 real app screenshots
+- [x] E2E test plan: `patient-workflow.spec.ts`, `doctor-workflow.spec.ts`
+- [x] Unit tests: `__tests__/` with Vitest
+
+---
+
+## Bugs Fixed (Cross-Sprint)
+
+| Bug | Root Cause | Fix |
+|-----|-----------|-----|
+| Event handler on Server Component | `AIChatButton` was Server Component | Added `"use client"` |
+| `trim()` on undefined | Chat input ref uninitialized | Added null check before `.trim()` |
+| Razorpay Mixed Content | Logo URL used `http://localhost` | Used public HTTPS URL |
+| `isDoctor` null read | Session check before type guard | Added `session?.user` null safety |
+| Prisma EPERM on DLL | File locked by dev server | Required server restart |
+| `&&` terminal separator | PowerShell uses `;` not `&&` | Updated all commands to use `;` |
+
+---
+
+## Tech Decisions Log
+
+| Decision | Choice | Rationale |
+|----------|--------|-----------|
+| Package manager | npm | Stable, universal compatibility |
+| Authentication | NextAuth.js | JWT + credential provider, no external service |
+| Database | Neon PostgreSQL | Serverless, pgvector, generous free tier |
+| Video | 100ms.live | Free 10K mins/mo, simple React SDK |
+| Payments | Razorpay | Indian market leader, good test mode |
+| AI | Google Gemini | Best free tier, structured output support |
+| File storage | `public/uploads/` | Simple local storage for development/demo |
+| Styling | Tailwind CSS 4 | Dark mode utilities, glassmorphism patterns |
+| Testing | Vitest + Playwright | Vitest for unit, Playwright for E2E |

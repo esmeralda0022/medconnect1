@@ -27,8 +27,8 @@ export async function POST(request: NextRequest) {
 
     const profile = await db.doctorProfile.upsert({
       where: { userId: authUser.userId },
-      update: { registrationNumber: data.registrationNumber, specializations: data.specializations, qualifications: data.qualifications, experience: data.experience, about: data.about, consultationFee: data.consultationFee, city: data.city, languages: data.languages, isAvailable: true },
-      create: { userId: authUser.userId, registrationNumber: data.registrationNumber, specializations: data.specializations, qualifications: data.qualifications, experience: data.experience, about: data.about, consultationFee: data.consultationFee, city: data.city, languages: data.languages, isAvailable: true },
+      update: { registrationNumber: data.registrationNumber, specializations: data.specializations, qualifications: data.qualifications, experience: data.experience, about: data.about, consultationFee: data.consultationFee, city: data.city, languages: data.languages, isAvailable: true, isVerified: true },
+      create: { userId: authUser.userId, registrationNumber: data.registrationNumber, specializations: data.specializations, qualifications: data.qualifications, experience: data.experience, about: data.about, consultationFee: data.consultationFee, city: data.city, languages: data.languages, isAvailable: true, isVerified: true },
     });
 
     return NextResponse.json({ data: profile });

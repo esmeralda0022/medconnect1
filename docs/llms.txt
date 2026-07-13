@@ -1,50 +1,71 @@
 # MedConnect
-> AI-powered doctor discovery and appointment booking platform for India. Zero-cost MVP built on Next.js 15, Supabase, and multi-model AI cascade.
+> AI-powered healthcare platform connecting patients, doctors, and hospitals through a unified digital ecosystem. Built on Next.js 15, Neon PostgreSQL, NextAuth.js, Google Gemini AI, 100ms.live WebRTC, and Razorpay payments.
 
 ## Core Files
-- [src/app/page.tsx]: Landing page with symptom search
-- [src/app/layout.tsx]: Root layout
-- [src/app/api/]: All API route handlers
-- [src/components/]: React components (landing, dashboards, booking)
-- [src/lib/types.ts]: TypeScript interfaces for all entities
-- [src/lib/store.ts]: Zustand state management
-- [src/lib/db.ts]: Prisma client singleton
-- [prisma/schema.prisma]: Database schema (User, DoctorProfile, Appointment, etc.)
+- [src/app/page.tsx]: Landing page with AI symptom search
+- [src/app/layout.tsx]: Root layout (includes floating AI chat)
+- [src/app/api/]: 18 API route groups
+- [src/components/ai/]: AIChatButton, FloatingChat
+- [src/components/booking/]: BookingModal, SlotPicker
+- [src/components/consultation/]: VideoRoom, EncounterForm
+- [src/components/health-vault/]: DocumentUploadModal
+- [src/lib/auth.ts]: NextAuth.js credentials configuration
+- [src/lib/prisma.ts]: Neon-adapted Prisma client singleton
+- [src/lib/embeddings.ts]: Gemini embedding generation utility
+- [prisma/schema.prisma]: Full database schema (12 models)
+- [public/uploads/]: Health Vault file storage
 
 ## Key Concepts
 
-- **Multi-Model AI Cascade**: Gemini 2.0 Flash → Gemini 1.5 Flash → Groq Llama 3.3 70B with Redis caching (70% hit rate)
-- **Role-Based Access**: 7 roles (PATIENT, DOCTOR, HOSPITAL, ADMIN, SUPER_ADMIN, AUDITOR, MARKETING) with Supabase RLS
-- **Symptom Analysis**: Natural language → Zod-validated structured output (urgency, specializations, redFlags)
-- **Doctor Matching**: Composite score from specialization relevance, rating, proximity, availability, price
-- **Slot Management**: Recurring slots with buffer times, real-time availability via Supabase Realtime
-- **WhatsApp Booking**: Full conversational flow via Meta Cloud API v21.0
+- **AI Symptom Analysis**: Gemini 1.5-Flash with Zod-validated structured output (urgency, specializations, redFlags, followUpQuestions)
+- **AI Chat Assistant**: Floating Gemini-powered health chat across all pages with multi-turn history
+- **Doctor Embeddings**: text-embedding-004 + pgvector cosine similarity for semantic doctor matching
+- **Role-Based Access**: 7 roles (PATIENT, DOCTOR, HOSPITAL, ADMIN, SUPER_ADMIN, AUDITOR, MARKETING) via NextAuth.js JWT
+- **Payment Flow**: Server-side Razorpay order → client checkout → HMAC-SHA256 verification → appointment creation
+- **Video Consultations**: 100ms.live WebRTC with Host (Doctor) and Guest (Patient) roles
+- **Health Vault**: Patient document upload (PDF/image) to public/uploads/ with HealthDocument model
+- **EncounterForm**: SOAP clinical notes created by doctor during video consultation
+- **Slot Management**: DoctorSlot model with recurring, buffer times, and optimistic locking during payment
 
 ## API Routes
-- POST /api/ai/symptoms — AI symptom analysis (public)
-- GET /api/doctors — Search/list doctors
-- POST /api/appointments — Book appointment
+- POST /api/auth/[...nextauth] — NextAuth.js handlers
+- POST /api/ai/symptoms — Gemini symptom analysis (public)
+- POST /api/ai/chat — Gemini chat assistant (public)
+- GET /api/doctors — Search doctors with pgvector semantic match
+- GET /api/doctors/[id] — Doctor profile with slots
 - GET/POST /api/slots — Slot management
+- POST /api/payments/create-order — Razorpay order (authenticated)
+- POST /api/booking — HMAC verified appointment creation
+- GET/PATCH /api/appointments/[id] — Appointment lifecycle
+- POST /api/hms/token — 100ms.live room token
+- GET/POST /api/records/documents — Health Vault CRUD
+- POST /api/records/create — MedicalRecord/EncounterForm
+- GET /api/records/patient — Patient medical history
+- GET /api/hospital/* — Hospital admin operations
+- GET /api/analytics — Role-based analytics
 - GET/POST /api/reviews — Review system
-- POST /api/auth/login — Authentication
-- GET /api/dashboard — Role-based analytics
-- POST /api/seed — Test data seeding
+- POST /api/seed — Test data (dev only)
 
 ## Tech Stack
-- Next.js 16, TypeScript, Bun
-- Prisma ORM (SQLite dev / Supabase PostgreSQL prod)
-- Supabase (Auth, Storage, Realtime, Edge Functions)
-- Vercel AI SDK 4.0 + Zod (structured AI output)
-- shadcn/ui + Tailwind CSS 4 + Framer Motion
-- Zustand + TanStack React Query
-- Upstash Redis (AI response caching)
+- Next.js 15.2.4 (App Router), TypeScript 5, npm
+- Prisma 6 + @prisma/adapter-neon + @neondatabase/serverless
+- NextAuth.js v5 (JWT, credentials provider, bcryptjs)
+- Google Gemini 1.5-Flash via @ai-sdk/google (Vercel AI SDK)
+- 100ms.live @100mslive/react-sdk (WebRTC video)
+- Razorpay (payments + HMAC verification)
+- Tailwind CSS 4 (dark mode, glassmorphism)
+- Framer Motion 12 (animations)
+- Recharts 3 (analytics charts)
+- Vitest (unit tests) + Playwright (E2E tests)
+- Vercel (hosting) + Neon (database)
 
 ## Documentation
 - [docs/README.md]: Project overview and quick start
-- [docs/architecture.md]: System design and diagrams
-- [docs/database.md]: Schema, indexes, RLS policies
-- [docs/api-reference.md]: All endpoints documented
-- [docs/ai-engine.md]: AI cascade, caching, embeddings
-- [docs/deployment.md]: Zero-cost deployment guide
-- [docs/contributing.md]: Dev setup and coding standards
-- [docs/adrs/]: Architecture Decision Records
+- [docs/architecture.md]: System design with Mermaid diagrams
+- [docs/database.md]: Full Prisma schema reference and ER diagram
+- [docs/api-reference.md]: All 18 endpoint groups documented
+- [docs/ai-engine.md]: Gemini integration, embeddings, prompts
+- [docs/deployment.md]: Vercel + Neon deployment guide
+- [docs/contributing.md]: Dev setup, coding standards, PR checklist
+- [docs/sprints.md]: Feature delivery history (6 sprints)
+- [docs/PLAN.md]: Final tech stack and completion status

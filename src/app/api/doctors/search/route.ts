@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 
@@ -7,10 +8,14 @@ export async function GET(request: NextRequest) {
     const specs = searchParams.get("specializations");
     const city = searchParams.get("city");
     const q = searchParams.get("q");
+    const maxFee = searchParams.get("maxFee");
+    const minExp = searchParams.get("minExperience");
 
     const where: any = { isVerified: true, isAvailable: true };
 
     if (city) where.city = { contains: city, mode: "insensitive" };
+    if (maxFee) where.consultationFee = { lte: parseFloat(maxFee) };
+    if (minExp) where.experience = { gte: parseInt(minExp, 10) };
 
     if (specs || q) {
       const term = specs || q || "";

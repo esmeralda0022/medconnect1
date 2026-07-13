@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { generateObject } from "ai";
-import { google } from "@ai-sdk/google";
-import { createGroq } from "@ai-sdk/groq";
+import { generateText } from "ai";
+import { createOpenAI } from "@ai-sdk/openai";
 import { createHash } from "crypto";
 
 // ─── Schema ──────────────────────────────────────────────────────────────────
@@ -26,16 +25,15 @@ const RequestSchema = z.object({
   language: z.string().optional().default("en"),
 });
 
-// ─── AI Models (cascade order) ───────────────────────────────────────────────
-
-const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+const openrouter = createOpenAI({
+  baseURL: "https://openrouter.ai/api/v1",
+  apiKey: process.env.OPENROUTER_API_KEY,
+});
 
 const MODELS = [
-  groq("llama-3.3-70b-versatile"),
-  groq("llama-3.1-8b-instant"),
-  ...(process.env.GOOGLE_GENERATIVE_AI_API_KEY && !process.env.GOOGLE_GENERATIVE_AI_API_KEY.startsWith("placeholder")
-    ? [google("gemini-2.0-flash"), google("gemini-2.0-flash-lite")]
-    : []),
+  //openrouter("meta-llama/llama-3.3-70b-instruct:free"),
+  //openrouter("google/gemini-2.0-flash-lite-preview-02-05:free"),
+  openrouter("openrouter/free")
 ];
 
 const SYSTEM_PROMPT = `You are a medical triage assistant for MedConnect, an Indian healthcare platform.
@@ -48,7 +46,8 @@ CRITICAL RULES:
 4. Support input in any language (Hindi, Tamil, Bengali, etc.) — always respond in English JSON.
 5. Extract 2-5 specific symptoms from vague descriptions.
 6. Recommend 2-3 specializations maximum, ranked by relevance.
-7. Include redFlags only if genuinely concerning — don't over-alarm.`;
+7. Include redFlags only if genuinely concerning — don't over-alarm.
+8. OUTPUT RAW JSON ONLY. DO NOT USE MARKDOWN CODE BLOCKS. No \`\`\`json or \`\`\`. Just output the JSON object itself.`;
 
 import { redis } from "@/lib/redis";
 
@@ -108,22 +107,34 @@ export async function POST(request: NextRequest) {
     for (const model of MODELS) {
       try {
         const start = Date.now();
-        const { object } = await generateObject({
+        const { text } = await generateText({
           model,
-          schema: SymptomAnalysisSchema,
           system: SYSTEM_PROMPT,
-          prompt: symptoms,
+          prompt: `Symptoms to analyze: ${symptoms}\n\nMake sure to return valid JSON matching this schema:\n{ symptoms: string[], urgency: "LOW" | "MODERATE" | "HIGH" | "EMERGENCY", specializations: string[], bodySystem: string, redFlags: string[], followUpQuestions?: string[] }`,
           temperature: 0.1,
         });
+
+        // Strip markdown if the model hallucinated it anyway
+        let cleanText = text.trim();
+        if (cleanText.startsWith("```json")) {
+          cleanText = cleanText.replace(/^```json\s*/, "").replace(/\s*```$/, "");
+        } else if (cleanText.startsWith("```")) {
+          cleanText = cleanText.replace(/^```\s*/, "").replace(/\s*```$/, "");
+        }
+
+        const object = JSON.parse(cleanText);
+        
+        // Validate against our schema
+        const validated = SymptomAnalysisSchema.parse(object);
 
         modelUsed = model.modelId;
         console.info(`[AI] Model: ${modelUsed} | Latency: ${Date.now() - start}ms`);
 
         // Cache result
-        await setToCache(cacheKey, object);
+        await setToCache(cacheKey, validated);
 
         return NextResponse.json(
-          { data: object, cached: false, model: modelUsed },
+          { data: validated, cached: false, model: modelUsed },
           { status: 200 }
         );
       } catch (err) {

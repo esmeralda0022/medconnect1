@@ -45,10 +45,6 @@ export default function MeetingPage() {
     );
   }
 
-  const isDoctor = appointment.isDoctor;
-  const role = isDoctor ? "host" : "guest";
-
-
   if (error || !appointment) {
     return (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100vh", background: "#0f172a", color: "white" }}>
@@ -59,6 +55,9 @@ export default function MeetingPage() {
       </div>
     );
   }
+
+  const isDoctor = appointment.isDoctor;
+  const role = isDoctor ? "host" : "guest";
 
   return (
     <div style={{ minHeight: "100vh", background: "#0f172a", padding: "2rem", display: "flex", flexDirection: "column" }}>

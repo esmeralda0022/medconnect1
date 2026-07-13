@@ -1,11 +1,12 @@
-# MedConnect — AI-Powered Doctor Discovery & Booking Platform
+# MedConnect — AI-Powered Healthcare Platform
 
-> Find the right doctor, at the right time, with the right diagnosis — powered by AI, at zero cost.
+> Connect patients with the right doctor at the right time — powered by Google Gemini AI, real-time video consultations, and a unified Health Vault.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase)](https://supabase.com/)
-[![License](https://img.shields.io/badge/License-AGPL--3.0-blue)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
+[![Neon](https://img.shields.io/badge/Database-Neon_PostgreSQL-00E699?logo=postgresql)](https://neon.tech/)
+[![100ms](https://img.shields.io/badge/Video-100ms.live-FF0000)](https://www.100ms.live/)
+[![Razorpay](https://img.shields.io/badge/Payments-Razorpay-02042B)](https://razorpay.com/)
 
 ---
 
@@ -13,25 +14,22 @@
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/your-org/medconnect.git
-cd medconnect
+git clone https://github.com/ghoshsurya/MedConnect.git
+cd MedConnect
 
 # 2. Install dependencies
-bun install
+npm install --legacy-peer-deps
 
 # 3. Configure environment
 cp .env.example .env
 # Edit .env with your API keys (see Configuration below)
 
 # 4. Set up the database
-bun run db:generate
-bun run db:push
+npx prisma generate
+npx prisma db push
 
-# 5. Seed sample data (optional)
-curl -X POST http://localhost:3000/api/seed
-
-# 6. Start development server
-bun run dev
+# 5. Start development server
+npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) — you should see the MedConnect landing page.
@@ -41,59 +39,56 @@ Open [http://localhost:3000](http://localhost:3000) — you should see the MedCo
 ## ✨ Features
 
 ### For Patients
-- 🩺 **AI Symptom Analysis** — Describe symptoms in text or voice, get matched to the right specialist
-- 🔍 **Smart Doctor Search** — Search by name, specialization, symptoms with fuzzy matching
-- 📅 **Real-time Booking** — See live slot availability & book instantly
-- 🎥 **Video Consultation** — Consult remotely via Daily.co / Jitsi
-- 💬 **WhatsApp Booking** — Full conversational booking flow via WhatsApp
-- ⭐ **Reviews & Ratings** — Post-appointment reviews with AI sentiment analysis
-- 🗣️ **Voice Input** — Browser-native Web Speech API (multilingual)
+- 🩺 **AI Symptom Analysis** — Describe symptoms in natural language; Gemini AI routes you to the right specialist
+- 🔍 **Smart Doctor Search** — Search by name, specialization, or city with real-time filtering
+- 📅 **Slot-Based Booking** — See live slot availability and book instantly
+- 💳 **Razorpay Payments** — Secure online payment with HMAC signature verification
+- 🎥 **Video Consultation** — Real-time WebRTC video via 100ms.live SDK
+- 🗄️ **Health Vault** — Upload and manage prescriptions, lab reports, and medical documents locally
+- 💬 **AI Chat Assistant** — Floating Gemini-powered health chat available across all pages
 
 ### For Doctors
-- 📊 **Dashboard** — View appointments, manage slots, track earnings
-- 🗓️ **Slot Management** — Recurring slots, buffer times, blocked ranges
-- 💊 **Prescriptions** — Structured prescription forms → PDF
-- 📈 **Analytics** — Patient flow, ratings, revenue tracking
+- 📊 **Dashboard** — View upcoming appointments, manage slots, track patient history
+- 🗓️ **Roaster Management** — Create, view, and manage recurring appointment slots
+- 📝 **EncounterForm (Clinical Notes)** — Structured SOAP-format clinical note creation during consultations
+- 🎥 **Video Room Host** — Join as host with full meeting controls
 
-### For Hospitals
-- 🏥 **Multi-Doctor Management** — Onboard and manage doctors
-- 📊 **Hospital Analytics** — Department load, appointment trends
-- ⭐ **Reputation Management** — Monitor and respond to reviews
-
-### For Admins
-- 🛡️ **Verification Queue** — Approve/reject doctor & hospital registrations
-- 📊 **Platform Analytics** — Users, revenue, appointments, trends
-- 🔒 **Audit Trail** — Immutable log of all financial transactions
+### For Hospital Administrators
+- 🏥 **Hospital Dashboard** — Oversee all affiliated doctors and platform-wide appointment analytics
+- ✅ **Doctor Onboarding** — Register and verify doctors under the hospital umbrella
+- 📊 **Analytics** — Appointment trends, department load, revenue tracking
 
 ---
 
 ## 🏗️ Architecture Overview
 
 ```
-Next.js 15 PWA (Vercel)
+Next.js 15 App Router (Vercel)
+       │
+       ├── Server Components (RSC) — default for all pages
+       ├── Client Components — "use client" only when interactivity needed
        │
        ├── API Routes (/api/*)
-       │    ├── /api/ai/symptoms     → AI symptom analysis (multi-model cascade)
-       │    ├── /api/doctors/*       → Doctor CRUD + search
-       │    ├── /api/appointments/*  → Booking lifecycle
-       │    ├── /api/slots/*         → Slot management
-       │    ├── /api/reviews/*       → Review system
-       │    └── /api/auth/*          → Authentication
+       │    ├── /api/auth/[...nextauth]  → NextAuth.js (JWT sessions)
+       │    ├── /api/ai/symptoms         → Gemini AI symptom analysis
+       │    ├── /api/ai/chat             → Gemini AI floating chat
+       │    ├── /api/doctors             → Doctor search + embedding match
+       │    ├── /api/appointments/*      → Booking lifecycle
+       │    ├── /api/payments/*          → Razorpay order + verification
+       │    ├── /api/hms/token           → 100ms.live room token
+       │    ├── /api/records/*           → Medical records + Health Vault
+       │    └── /api/hospital/*          → Hospital admin operations
        │
-       ├── Prisma ORM → SQLite (dev) / Supabase PostgreSQL (prod)
+       ├── Prisma ORM → Neon PostgreSQL (cloud-native serverless)
        │
        ├── AI Engine
-       │    ├── Gemini 2.0 Flash (primary)
-       │    ├── Gemini 1.5 Flash (fallback)
-       │    └── Groq Llama 3.3 70B (emergency)
+       │    └── Google Gemini 1.5-Flash (symptoms, chat, embeddings)
        │
        └── External Services
-            ├── Supabase (Auth, Storage, Realtime, Edge Functions)
-            ├── Upstash Redis (caching)
-            ├── Daily.co / Jitsi (video)
-            ├── Meta WhatsApp API (messaging)
-            ├── Razorpay (payments)
-            └── Firebase FCM (push notifications)
+            ├── Neon (serverless PostgreSQL + pgvector)
+            ├── 100ms.live (WebRTC video rooms)
+            ├── Razorpay (payment gateway)
+            └── NextAuth.js (JWT authentication)
 ```
 
 > See [architecture.md](./architecture.md) for the full system design.
@@ -102,26 +97,22 @@ Next.js 15 PWA (Vercel)
 
 ## ⚙️ Configuration
 
-| Variable | Description | Required | Default |
-|----------|-------------|----------|---------|
-| `DATABASE_URL` | Database connection string | ✅ | `file:./dev.db` |
-| `GOOGLE_AI_API_KEY` | Google Gemini API key | ✅ | — |
-| `GROQ_API_KEY` | Groq fallback API key | ❌ | — |
-| `SUPABASE_URL` | Supabase project URL | ✅ (prod) | — |
-| `SUPABASE_ANON_KEY` | Supabase anonymous key | ✅ (prod) | — |
-| `SUPABASE_SERVICE_KEY` | Supabase service role key | ✅ (prod) | — |
-| `UPSTASH_REDIS_URL` | Upstash Redis REST URL | ❌ | — |
-| `UPSTASH_REDIS_TOKEN` | Upstash Redis token | ❌ | — |
-| `RAZORPAY_KEY_ID` | Razorpay key (test mode) | ❌ | — |
-| `RAZORPAY_KEY_SECRET` | Razorpay secret | ❌ | — |
-| `WA_PHONE_ID` | WhatsApp Business phone ID | ❌ | — |
-| `WA_ACCESS_TOKEN` | WhatsApp API access token | ❌ | — |
-| `DAILY_API_KEY` | Daily.co API key | ❌ | — |
-| `RESEND_API_KEY` | Resend email API key | ❌ | — |
-| `SENTRY_DSN` | Sentry error tracking DSN | ❌ | — |
-| `POSTHOG_KEY` | PostHog analytics key | ❌ | — |
+Copy `.env.example` to `.env` and fill in these values:
 
-> **Tip:** Only `DATABASE_URL` and `GOOGLE_AI_API_KEY` are needed for local development. All other services gracefully degrade when unconfigured.
+| Variable | Description | Required |
+|----------|-------------|----------|
+| `DATABASE_URL` | Neon PostgreSQL connection string (pooled) | ✅ |
+| `DIRECT_URL` | Neon direct connection (for migrations) | ✅ |
+| `NEXTAUTH_SECRET` | Random secret for JWT signing | ✅ |
+| `NEXTAUTH_URL` | Base URL (`http://localhost:3000` for dev) | ✅ |
+| `GOOGLE_AI_API_KEY` | Google Gemini API key | ✅ |
+| `RAZORPAY_KEY_ID` | Razorpay key ID | ✅ for payments |
+| `RAZORPAY_KEY_SECRET` | Razorpay secret for HMAC verification | ✅ for payments |
+| `HMS_ACCESS_KEY` | 100ms.live access key | ✅ for video |
+| `HMS_SECRET` | 100ms.live secret for JWT signing | ✅ for video |
+| `HMS_TEMPLATE_ID` | 100ms.live room template ID | ✅ for video |
+
+> **Tip:** Only `DATABASE_URL`, `DIRECT_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, and `GOOGLE_AI_API_KEY` are needed for local development without payments or video.
 
 ---
 
@@ -129,41 +120,46 @@ Next.js 15 PWA (Vercel)
 
 ```
 medconnect/
-├── docs/                      # 📖 Documentation (you are here)
-│   ├── README.md              # This file
-│   ├── architecture.md        # System architecture & diagrams
-│   ├── database.md            # Schema, RLS policies, migrations
-│   ├── api-reference.md       # API endpoint documentation
-│   ├── ai-engine.md           # AI cascade, embeddings, prompts
-│   ├── deployment.md          # Deploy guide & cost projections
-│   ├── contributing.md        # How to contribute
-│   └── adrs/                  # Architecture Decision Records
-│       ├── 001-supabase-auth.md
-│       ├── 002-multi-model-cascade.md
-│       └── 003-cal-com-fork.md
+├── docs/                           # 📖 Documentation (you are here)
+│   ├── README.md                   # This file
+│   ├── architecture.md             # System architecture & data flow
+│   ├── database.md                 # Prisma schema & ER diagram
+│   ├── api-reference.md            # All API endpoints with examples
+│   ├── ai-engine.md                # Gemini AI integration guide
+│   ├── deployment.md               # Deploy guide (Vercel + Neon)
+│   ├── contributing.md             # How to contribute
+│   └── sprints.md                  # Feature delivery history
 ├── prisma/
-│   └── schema.prisma          # Database schema
+│   └── schema.prisma               # Neon PostgreSQL schema (Prisma)
 ├── src/
-│   ├── app/                   # Next.js App Router pages & routes
-│   │   ├── api/               # API route handlers
-│   │   ├── layout.tsx         # Root layout
-│   │   └── page.tsx           # Landing page
-│   ├── components/            # React components
-│   │   ├── ui/                # shadcn/ui primitives
-│   │   ├── landing-page.tsx   # Hero + symptom search
-│   │   ├── doctor-components.tsx
-│   │   ├── booking-flow.tsx
-│   │   ├── symptom-analyzer.tsx
-│   │   └── *-dashboard.tsx    # Role-based dashboards
-│   ├── hooks/                 # Custom React hooks
-│   └── lib/                   # Shared utilities
-│       ├── db.ts              # Prisma client singleton
-│       ├── types.ts           # TypeScript interfaces
-│       ├── store.ts           # Zustand state management
-│       └── utils.ts           # Helper functions
-├── public/                    # Static assets
-├── plan.md                    # Master project plan (raw)
-└── package.json               # Dependencies & scripts
+│   ├── app/                        # Next.js 15 App Router
+│   │   ├── api/                    # API route handlers (18 route groups)
+│   │   ├── auth/                   # Login / register pages
+│   │   ├── consultation/           # Video meeting room
+│   │   ├── dashboard/
+│   │   │   ├── patient/            # Patient dashboard + Health Vault
+│   │   │   ├── doctor/             # Doctor dashboard + Roaster
+│   │   │   └── hospital/           # Hospital admin dashboard
+│   │   ├── doctors/                # Doctor directory & search
+│   │   └── layout.tsx              # Root layout with AI chat
+│   ├── components/
+│   │   ├── ai/                     # AIChatButton, FloatingChat
+│   │   ├── booking/                # BookingModal, SlotPicker
+│   │   ├── chat/                   # AI chat components
+│   │   ├── consultation/           # VideoRoom, EncounterForm
+│   │   ├── dashboard/              # Role dashboards
+│   │   ├── doctor/                 # Doctor cards, profiles
+│   │   └── health-vault/           # DocumentUploadModal
+│   └── lib/
+│       ├── prisma.ts               # Prisma client singleton (Neon adapter)
+│       ├── auth.ts                 # NextAuth.js configuration
+│       ├── embeddings.ts           # Gemini embedding generation
+│       └── types.ts                # TypeScript interfaces
+├── e2e/                            # Playwright E2E tests
+├── __tests__/                      # Vitest unit tests
+├── public/
+│   └── uploads/                    # Health Vault local file storage
+└── package.json
 ```
 
 ---
@@ -172,29 +168,31 @@ medconnect/
 
 | Document | Purpose |
 |----------|---------|
-| [Architecture](./architecture.md) | System design, data flow diagrams, infrastructure |
-| [Database Schema](./database.md) | Tables, relationships, RLS policies, migration guide |
-| [API Reference](./api-reference.md) | All endpoints with examples |
-| [AI Engine](./ai-engine.md) | Multi-model cascade, embeddings, caching strategy |
-| [Deployment Guide](./deployment.md) | Zero-cost deployment to Vercel + Supabase |
+| [Architecture](./architecture.md) | System design, component diagram, data flow |
+| [Database Schema](./database.md) | Prisma schema, ER diagram, all models |
+| [API Reference](./api-reference.md) | All 18 route groups with request/response examples |
+| [AI Engine](./ai-engine.md) | Gemini integration, embeddings, chat assistant |
+| [Deployment Guide](./deployment.md) | Vercel + Neon deployment step-by-step |
 | [Contributing](./contributing.md) | Dev setup, coding standards, PR process |
-| [ADR: Supabase Auth](./adrs/001-supabase-auth.md) | Why Supabase Auth over NextAuth.js |
-| [ADR: Multi-Model Cascade](./adrs/002-multi-model-cascade.md) | AI fallback strategy rationale |
-| [ADR: Cal.com Fork](./adrs/003-cal-com-fork.md) | Why we forked Cal.com |
+| [Sprint History](./sprints.md) | Feature completion timeline |
 
 ---
 
 ## 🛠️ Scripts
 
 ```bash
-bun run dev          # Start development server (port 3000)
-bun run build        # Production build
-bun run start        # Start production server
-bun run lint         # ESLint check
-bun run db:generate  # Generate Prisma client
-bun run db:push      # Push schema changes to DB
-bun run db:migrate   # Run Prisma migrations
-bun run db:reset     # Reset database
+npm run dev              # Start development server (port 3000)
+npm run build            # Production build
+npm run start            # Start production server
+npm run lint             # ESLint check
+npm run type-check       # TypeScript type check (tsc --noEmit)
+npm run db:generate      # Generate Prisma client
+npm run db:push          # Push schema changes to Neon
+npm run db:seed          # Seed sample data
+npm run db:studio        # Open Prisma Studio
+npm run db:reset         # Reset database (destructive!)
+npx playwright test      # Run E2E tests
+npx vitest               # Run unit tests
 ```
 
 ---
@@ -203,14 +201,14 @@ bun run db:reset     # Reset database
 
 We welcome contributions! See [contributing.md](./contributing.md) for:
 - Development setup
-- Coding standards
+- Coding standards (no purple/violet colors, `<Link>` for navigation)
 - PR process
-- Code review checklist
+- Testing requirements
 
 ---
 
 ## 📄 License
 
-This project is licensed under [AGPL-3.0](../LICENSE) — see the LICENSE file for details.
+Built with ❤️ for accessible healthcare.
 
-Built with ❤️ for accessible healthcare in India.
+Suryakanta Ghosh — MCA Project, Durgapur Institute of Advanced Technology & Management

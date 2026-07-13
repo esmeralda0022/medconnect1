@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Mic, MicOff, Search, Loader2, AlertCircle, ArrowRight } from "lucide-react";

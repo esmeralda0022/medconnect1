@@ -55,7 +55,7 @@ export default function HospitalDashboardPage() {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
           <Link href="/" style={{ color: "#94a3b8", textDecoration: "none", display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.85rem" }}><Home size={15} /> Home</Link>
-          <Link href="/doctors" style={{ color: "#94a3b8", textDecoration: "none", fontSize: "0.85rem" }}>Doctors</Link>
+          <Link href="/dashboard/hospital/doctors" style={{ color: "#94a3b8", textDecoration: "none", fontSize: "0.85rem" }}>Doctors Roster</Link>
           <button onClick={handleLogout} style={{ display: "flex", alignItems: "center", gap: "0.4rem", background: "rgba(239,68,68,0.1)", color: "#ef4444", border: "1px solid rgba(239,68,68,0.2)", borderRadius: "0.6rem", padding: "0.4rem 0.9rem", cursor: "pointer", fontSize: "0.85rem", fontWeight: 600 }}>
             <LogOut size={14} /> Logout
           </button>
@@ -71,8 +71,8 @@ export default function HospitalDashboardPage() {
               <p style={{ color: "#94a3b8" }}>Hospital Management Dashboard</p>
             </div>
           </div>
-          <Link href="/doctors" style={{ padding: "0.65rem 1.25rem", background: "rgba(52,211,153,0.1)", color: "#34d399", border: "1px solid rgba(52,211,153,0.2)", borderRadius: "0.75rem", textDecoration: "none", fontWeight: 600, fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <Stethoscope size={16} /> View Doctors
+          <Link href="/dashboard/hospital/doctors" style={{ padding: "0.65rem 1.25rem", background: "rgba(52,211,153,0.1)", color: "#34d399", border: "1px solid rgba(52,211,153,0.2)", borderRadius: "0.75rem", textDecoration: "none", fontWeight: 600, fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <Stethoscope size={16} /> Manage Doctors
           </Link>
         </div>
 
@@ -125,7 +125,7 @@ export default function HospitalDashboardPage() {
             <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "white", marginBottom: "1.5rem" }}>Quick Actions</h3>
             <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
               {[
-                { title: "Browse Doctors", desc: "View all registered doctors", href: "/doctors", color: "#29a3f5", icon: <Stethoscope size={18} /> },
+                { title: "Manage Doctors", desc: "View your affiliated doctors", href: "/dashboard/hospital/doctors", color: "#29a3f5", icon: <Stethoscope size={18} /> },
                 { title: "Find Specialists", desc: "Search by specialization or city", href: "/doctors", color: "#a78bfa", icon: <Users size={18} /> },
                 { title: "Book Appointment", desc: "Schedule a patient consultation", href: "/", color: "#34d399", icon: <Calendar size={18} /> },
               ].map((action, i) => (

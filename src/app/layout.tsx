@@ -39,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
+        <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

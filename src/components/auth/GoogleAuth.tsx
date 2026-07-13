@@ -5,6 +5,6 @@
 // so existing import references don't break.
 // To re-enable Google login, integrate a provider like NextAuth.js.
 
-export default function GoogleAuth({ role, mode }: { role: string; mode: string }) {
+export default function GoogleAuth(_props: { role: string; mode: string }) {
   return null;
 }
