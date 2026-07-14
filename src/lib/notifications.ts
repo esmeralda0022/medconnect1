@@ -26,7 +26,8 @@ const transporter = nodemailer.createTransport(
 export interface AppointmentDetails {
   id: string;
   patientName: string;
-  patientEmail: string;
+  patientEmail?: string;
+  patientPhone?: string;
   doctorName: string;
   date: string;
   time: string;
@@ -34,7 +35,27 @@ export interface AppointmentDetails {
   meetingLink?: string;
 }
 
+export async function sendWhatsAppMessage(phone: string, message: string) {
+  try {
+    const res = await fetch("http://localhost:3005/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, message }),
+    });
+    if (!res.ok) {
+      console.warn("[WhatsApp] Failed to queue message, WA service might be down");
+    }
+  } catch (error) {
+    console.warn("[WhatsApp] Service not reachable");
+  }
+}
+
 export async function sendAppointmentConfirmation(details: AppointmentDetails) {
+  if (details.patientPhone) {
+    const waMessage = `Hello *${details.patientName}*, your appointment with *Dr. ${details.doctorName}* is confirmed for *${details.date}* at *${details.time}*.\n\nType: ${details.type}${details.meetingLink ? `\nLink: ${details.meetingLink}` : ""}\n\nPlease arrive/join 5 mins early.`;
+    await sendWhatsAppMessage(details.patientPhone, waMessage);
+  }
+
   if (!details.patientEmail) {
     console.warn("[Notifications] No patient email provided for appointment", details.id);
     return;

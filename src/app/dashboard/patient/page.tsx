@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Settings, Calendar, Star, Plus, Clock, FileText, Loader2, Video, LogOut, Home } from "lucide-react";
 import Link from "next/link";
 import ReviewModal from "@/components/booking/ReviewModal";
+import PatientQueueTracker from "@/components/dashboard/PatientQueueTracker";
 
 export default function PatientDashboardPage() {
   const [user, setUser]                 = useState<any>(null);
@@ -110,6 +111,18 @@ export default function PatientDashboardPage() {
             </div>
           ))}
         </div>
+
+        {(() => {
+          const today = new Date().toDateString();
+          const todayAppt = appointments.find(a => 
+            (a.status === "CONFIRMED" || a.status === "IN_PROGRESS") && 
+            new Date(a.date).toDateString() === today
+          );
+          if (todayAppt) {
+            return <PatientQueueTracker doctorId={todayAppt.doctorId} />;
+          }
+          return null;
+        })()}
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(380px,1fr))", gap: "2rem" }}>
           {/* Appointments */}

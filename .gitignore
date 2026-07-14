@@ -50,3 +50,6 @@ coverage/
 *.agents
 *.agent
 *.github
+
+.wwebjs_auth
+.wwebjs_cache

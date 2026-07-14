@@ -89,11 +89,13 @@ export async function POST(request: NextRequest) {
     });
 
     // Send asynchronous email notification (doesn't block response)
-    import("@/lib/notifications").then(({ sendAppointmentConfirmation }) => {
+    import("@/lib/notifications").then(async ({ sendAppointmentConfirmation }) => {
+      const patientUser = await db.user.findUnique({ where: { id: authUser.userId } });
       sendAppointmentConfirmation({
         id: result.appointment.id,
         patientName: authUser.name,
         patientEmail: authUser.email,
+        patientPhone: patientUser?.phone || undefined,
         doctorName: result.doctor.user.name,
         date: result.slot.date.toISOString().split("T")[0],
         time: `${result.slot.startTime} - ${result.slot.endTime}`,

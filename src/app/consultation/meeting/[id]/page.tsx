@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { HMSRoomProvider } from "@100mslive/react-sdk";
 import VideoRoom from "@/components/consultations/VideoRoom";
 import EncounterForm from "@/components/consultations/EncounterForm";
 import { useParams, useRouter } from "next/navigation";
@@ -84,9 +83,7 @@ export default function MeetingPage() {
 
       <main style={{ maxWidth: "1200px", width: "100%", margin: "0 auto", display: "grid", gridTemplateColumns: isNotesOpen ? "1fr 400px" : "1fr", gap: "2rem", flex: 1 }}>
         <div style={{ width: "100%" }}>
-          <HMSRoomProvider>
-            <VideoRoom roomId={appointment.roomId} role={role} />
-          </HMSRoomProvider>
+          <VideoRoom roomId={appointment.roomId} role={role} />
         </div>
 
         {isNotesOpen && (

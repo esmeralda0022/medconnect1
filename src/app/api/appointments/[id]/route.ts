@@ -28,7 +28,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       data: {
         id: appointment.id, status: appointment.status, type: appointment.type,
         urgency: appointment.urgency, symptoms: appointment.symptoms,
-        roomId: (appointment as any).roomId, isCompleted: appointment.isCompleted,
+        roomId: appointment.id, isCompleted: appointment.isCompleted,
         isPaid: appointment.isPaid, fee: appointment.fee, isDoctor: !!isDoctor,
         doctor: { id: appointment.doctorId, user: appointment.doctor.user },
         patient: appointment.patient,

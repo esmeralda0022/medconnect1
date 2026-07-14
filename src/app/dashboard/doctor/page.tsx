@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Calendar, Loader2, ArrowRight, CheckCircle, Stethoscope, TrendingUp, ChevronRight, LogOut, Home, Video } from "lucide-react";
 import Link from "next/link";
 import PracticeAnalytics from "@/components/dashboard/PracticeAnalytics";
+import DoctorQueueManager from "@/components/dashboard/DoctorQueueManager";
 
 export default function DoctorDashboardPage() {
   const [user, setUser]               = useState<any>(null);
@@ -134,8 +135,11 @@ export default function DoctorDashboardPage() {
             )}
           </div>
 
-          <div style={{ padding: "2rem", background: "rgba(17,24,39,0.8)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "1.5rem" }}>
-            <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "white", marginBottom: "1.5rem" }}>Practice Overview</h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
+            <DoctorQueueManager doctorId={user.id} />
+
+            <div style={{ padding: "2rem", background: "rgba(17,24,39,0.8)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "1.5rem" }}>
+              <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "white", marginBottom: "1.5rem" }}>Practice Overview</h3>
             {hasProfile ? (
               <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
@@ -166,6 +170,7 @@ export default function DoctorDashboardPage() {
                 <Link href="/dashboard/doctor/onboarding" style={{ padding: "0.6rem 1.25rem", background: "rgba(167,139,250,0.15)", color: "#a78bfa", borderRadius: "0.75rem", textDecoration: "none", fontWeight: 700, fontSize: "0.85rem" }}>Complete Onboarding →</Link>
               </div>
             )}
+            </div>
           </div>
         </div>
       </div>

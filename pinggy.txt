@@ -1,0 +1,5 @@
+Run this command to get public shared link to share and access from anywhere
+
+ssh -p 443 -R0:localhost:3000 a.pinggy.io
+
+ssh -p 443 -R0:127.0.0.1:3000 qr@free.pinggy.io
