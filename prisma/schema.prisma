@@ -99,7 +99,10 @@ model DoctorProfile {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   registrationNumber String?
+  gender             String?
   specializations    Json    @default("[]")
+  services           Json    @default("[]")
+  keywords           Json    @default("[]")
   qualifications     Json    @default("[]")
   experience         Int     @default(0)
   about              String?

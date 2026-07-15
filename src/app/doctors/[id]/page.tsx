@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const doctor = await db.doctorProfile.findUnique({
       where: { id },
-      include: { user: { select: { name: true, specializations: true } } }
+      include: { user: { select: { name: true } } }
     });
     
     if (doctor) {
@@ -55,16 +55,16 @@ export default async function DoctorPage({ params }: Props) {
   const formattedDoctor = {
     id: doctor.id,
     name: doctor.user.name,
-    avatar: doctor.user.avatar,
+    avatar: doctor.user.avatar ?? undefined,
     specializations: doctor.specializations as string[],
     qualifications: doctor.qualifications as string[],
     languages: doctor.languages as string[],
     experience: doctor.experience,
-    about: doctor.about,
+    about: doctor.about ?? undefined,
     consultationFee: doctor.consultationFee,
-    videoConsultFee: doctor.videoConsultFee,
-    city: doctor.city,
-    state: doctor.state,
+    videoConsultFee: doctor.videoConsultFee ?? undefined,
+    city: doctor.city ?? undefined,
+    state: doctor.state ?? undefined,
     rating: doctor.rating,
     totalReviews: doctor.totalReviews,
     totalAppointments: doctor.totalAppointments,
@@ -79,7 +79,7 @@ export default async function DoctorPage({ params }: Props) {
     reviews: doctor.reviews.map((r) => ({
       id: r.id,
       rating: r.rating,
-      comment: r.comment,
+      comment: r.comment ?? undefined,
       authorName: r.author.name,
       createdAt: r.createdAt.toISOString(),
     })),

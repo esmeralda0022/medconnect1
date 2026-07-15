@@ -88,19 +88,29 @@ export async function POST(request: NextRequest) {
       return { appointment, doctor, slot };
     });
 
-    // Send asynchronous email notification (doesn't block response)
-    import("@/lib/notifications").then(async ({ sendAppointmentConfirmation }) => {
+    // Send asynchronous email and whatsapp notifications (doesn't block response)
+    import("@/lib/notifications").then(async ({ sendAppointmentConfirmation, sendDoctorBookingNotification }) => {
       const patientUser = await db.user.findUnique({ where: { id: authUser.userId } });
-      sendAppointmentConfirmation({
+      
+      const details = {
         id: result.appointment.id,
         patientName: authUser.name,
         patientEmail: authUser.email,
         patientPhone: patientUser?.phone || undefined,
         doctorName: result.doctor.user.name,
+        doctorEmail: result.doctor.user.email || undefined,
+        doctorPhone: result.doctor.user.phone || undefined,
         date: result.slot.date.toISOString().split("T")[0],
         time: `${result.slot.startTime} - ${result.slot.endTime}`,
         type: type,
-      }).catch(err => console.error("Error sending confirmation:", err));
+        symptoms: symptoms,
+      };
+
+      // Notify Patient
+      sendAppointmentConfirmation(details).catch(err => console.error("Error sending patient confirmation:", err));
+      
+      // Notify Doctor
+      sendDoctorBookingNotification(details).catch(err => console.error("Error sending doctor notification:", err));
     });
 
     return NextResponse.json({ data: result.appointment }, { status: 201 });

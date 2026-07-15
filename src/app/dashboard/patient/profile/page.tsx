@@ -21,6 +21,10 @@ export default function PatientProfilePage() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [name, setName]                 = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword]   = useState("");
+
   const [dob, setDob]                   = useState("");
   const [gender, setGender]             = useState("");
   const [bloodGroup, setBloodGroup]     = useState("");
@@ -35,6 +39,7 @@ export default function PatientProfilePage() {
     fetch("/api/user/profile")
       .then((r) => r.json())
       .then((d) => {
+        if (d.data?.name) setName(d.data.name);
         const p = d.data?.patientProfile;
         if (p) {
           setDob(p.dateOfBirth ? new Date(p.dateOfBirth).toISOString().split("T")[0] : "");
@@ -59,13 +64,25 @@ export default function PatientProfilePage() {
     e.preventDefault();
     setSaving(true); setError(null); setSuccess(false);
     try {
+      if (name || newPassword) {
+        const userRes = await fetch("/api/user/profile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, currentPassword, newPassword: newPassword || undefined })
+        });
+        if (!userRes.ok) throw new Error((await userRes.json()).error || "Failed to update account details");
+      }
+
       const res = await fetch("/api/patient/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dateOfBirth: dob || null, gender: gender || null, bloodGroup: bloodGroup || null, emergencyContact: emergencyContact || null, allergies, medicalHistory }),
       });
-      if (!res.ok) throw new Error((await res.json()).error || "Failed to save");
+      if (!res.ok) throw new Error((await res.json()).error || "Failed to save health profile");
+      
       setSuccess(true);
+      setCurrentPassword("");
+      setNewPassword("");
       setTimeout(() => setSuccess(false), 3000);
     } catch (err: any) {
       setError(err.message);
@@ -95,6 +112,12 @@ export default function PatientProfilePage() {
             <h3 style={{ color: "white", fontWeight: 700, marginBottom: "1.5rem", display: "flex", alignItems: "center", gap: "0.6rem" }}>
               <User size={18} style={{ color: "#29a3f5" }} /> Personal Basics
             </h3>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem", marginBottom: "1.25rem" }}>
+              <div style={{ gridColumn: "1 / -1" }}>
+                <label style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600, display: "block", marginBottom: "0.4rem" }}>Full Name</label>
+                <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your Name" style={inp} required />
+              </div>
+            </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
               <div>
                 <label style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600, display: "block", marginBottom: "0.4rem" }}>Date of Birth</label>
@@ -160,6 +183,26 @@ export default function PatientProfilePage() {
             </div>
           </section>
 
+          {/* Security */}
+          <section style={{ padding: "2rem", background: "rgba(17,24,39,0.8)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "1.5rem" }}>
+            <h3 style={{ color: "white", fontWeight: 700, marginBottom: "1.5rem", display: "flex", alignItems: "center", gap: "0.6rem" }}>
+              <Shield size={18} style={{ color: "#ef4444" }} /> Security (Update Password)
+            </h3>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
+              <div>
+                <label style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600, display: "block", marginBottom: "0.4rem" }}>Current Password</label>
+                <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Leave blank to keep current" style={inp} />
+              </div>
+              <div>
+                <label style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600, display: "block", marginBottom: "0.4rem" }}>New Password</label>
+                <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Minimum 6 characters" style={inp} />
+              </div>
+            </div>
+            {(currentPassword || newPassword) && (!currentPassword || !newPassword) && (
+              <p style={{ color: "#f59e0b", fontSize: "0.8rem", marginTop: "1rem" }}>* You must provide both current and new password to update it.</p>
+            )}
+          </section>
+
           {/* Save */}
           <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "1rem" }}>
             {success && (
@@ -168,7 +211,7 @@ export default function PatientProfilePage() {
               </motion.span>
             )}
             {error && <span style={{ color: "#ef4444", fontSize: "0.85rem" }}>{error}</span>}
-            <button type="submit" disabled={saving} style={{ padding: "0.75rem 2rem", background: "linear-gradient(135deg,#29a3f5,#1068b1)", border: "none", borderRadius: "999px", color: "white", fontWeight: 700, cursor: saving ? "not-allowed" : "pointer", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <button type="submit" disabled={saving || ((currentPassword.length > 0) !== (newPassword.length > 0))} style={{ padding: "0.75rem 2rem", background: "linear-gradient(135deg,#29a3f5,#1068b1)", border: "none", borderRadius: "999px", color: "white", fontWeight: 700, cursor: saving ? "not-allowed" : "pointer", display: "flex", alignItems: "center", gap: "0.5rem" }}>
               {saving ? <Loader2 size={16} className="animate-spin" /> : "Save Changes"}
             </button>
           </div>

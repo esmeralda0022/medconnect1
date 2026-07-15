@@ -61,6 +61,7 @@ export default function DoctorDashboardPage() {
           <Link href="/dashboard/doctor/patients" style={{ color: "#94a3b8", textDecoration: "none", fontSize: "0.85rem" }}>Patients</Link>
           <Link href="/dashboard/doctor/appointments" style={{ color: "#94a3b8", textDecoration: "none", fontSize: "0.85rem" }}>Appointments</Link>
           <Link href="/dashboard/doctor/slots" style={{ color: "#94a3b8", textDecoration: "none", fontSize: "0.85rem" }}>Slots</Link>
+          <Link href="/dashboard/doctor/profile" style={{ color: "#94a3b8", textDecoration: "none", fontSize: "0.85rem" }}>Profile</Link>
           <button onClick={handleLogout} style={{ display: "flex", alignItems: "center", gap: "0.4rem", background: "rgba(239,68,68,0.1)", color: "#ef4444", border: "1px solid rgba(239,68,68,0.2)", borderRadius: "0.6rem", padding: "0.4rem 0.9rem", cursor: "pointer", fontSize: "0.85rem", fontWeight: 600 }}>
             <LogOut size={14} /> Logout
           </button>

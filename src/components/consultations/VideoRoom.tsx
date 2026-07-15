@@ -35,6 +35,7 @@ function VideoRoom({ roomId, role }: { roomId: string, role: "host" | "guest" })
           }}
           userInfo={{
             displayName: role === "host" ? "Doctor" : "Patient",
+            email: role === "host" ? "doctor@medconnect.com" : "patient@medconnect.com",
           }}
           onApiReady={(externalApi) => {
             setIsLoaded(true);

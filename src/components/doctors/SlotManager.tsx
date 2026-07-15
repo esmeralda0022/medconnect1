@@ -8,10 +8,9 @@ import {
   Plus, 
   Trash2, 
   Loader2, 
-  Check,
-  AlertCircle
+  Upload
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import * as XLSX from 'xlsx';
 
 interface Slot {
   id: string;
@@ -35,8 +34,8 @@ export default function SlotManager({ doctorId: _doctorId }: { doctorId?: string
   const fetchSlots = useCallback(async () => {
     setIsLoading(true);
     try {
-      // Note: doctorId is inferred server-side from session
-      const response = await fetch("/api/slots?doctorId=me"); 
+      const qs = _doctorId ? `?doctorId=${_doctorId}` : `?doctorId=me`;
+      const response = await fetch(`/api/slots${qs}`); 
       const json = await response.json();
       if (!response.ok) throw new Error(json.error || "Failed to fetch slots");
       setSlots(json.data);
@@ -62,14 +61,15 @@ export default function SlotManager({ doctorId: _doctorId }: { doctorId?: string
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           date: newDate,
-          slots: [{ startTime: newStartTime, endTime: newEndTime }]
+          slots: [{ startTime: newStartTime, endTime: newEndTime }],
+          doctorId: _doctorId
         }),
       });
 
       const json = await response.json();
       if (!response.ok) throw new Error(json.error || "Failed to add slot");
       
-      await fetchSlots(); // Refresh list
+      await fetchSlots();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add slot");
     } finally {
@@ -87,6 +87,59 @@ export default function SlotManager({ doctorId: _doctorId }: { doctorId?: string
     } catch (err) {
       alert("Could not delete slot. It might be already booked.");
     }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsLoading(true);
+
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const data = evt.target?.result;
+        const wb = XLSX.read(data, { type: 'array' });
+        const wsname = wb.SheetNames[0];
+        const ws = wb.Sheets[wsname];
+        const rows = XLSX.utils.sheet_to_json(ws);
+        
+        const parsedSlots = rows.map((row: any) => {
+          let dateStr = row.Date || row.date;
+          if (typeof dateStr === 'number') {
+             const date = new Date((dateStr - (25567 + 1)) * 86400 * 1000);
+             dateStr = date.toISOString().split("T")[0];
+          }
+          
+          return {
+            date: dateStr,
+            startTime: String(row.StartTime || row.startTime || row["Start Time"]),
+            endTime: String(row.EndTime || row.endTime || row["End Time"]),
+            duration: Number(row.Duration || row.duration || 30),
+            doctorId: _doctorId
+          };
+        });
+
+        if (!parsedSlots.length || !parsedSlots[0].date || !parsedSlots[0].startTime) {
+          throw new Error("Invalid format. Please use columns: Date, StartTime, EndTime, Duration");
+        }
+
+        const response = await fetch("/api/slots/upload", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(parsedSlots)
+        });
+        const json = await response.json();
+        if (!response.ok) throw new Error(json.error);
+        
+        alert(json.message);
+        fetchSlots();
+      } catch (err) {
+        alert("Failed to upload: " + (err instanceof Error ? err.message : "Invalid file"));
+        setIsLoading(false);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
   };
 
   return (
@@ -141,6 +194,46 @@ export default function SlotManager({ doctorId: _doctorId }: { doctorId?: string
             {isSaving ? <Loader2 className="animate-spin" /> : "Create Slot"}
           </button>
         </form>
+
+        <hr style={{ margin: "2rem 0", borderColor: "rgba(255,255,255,0.1)" }} />
+
+        <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "white", marginBottom: "1.5rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <Upload size={20} style={{ color: "var(--color-brand-500)" }} /> Bulk Upload Roster
+        </h3>
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <p style={{ fontSize: "0.85rem", color: "#94a3b8" }}>
+            Upload an Excel (.xlsx) or CSV file with columns: <br/>
+            <code style={{ background: "rgba(255,255,255,0.1)", padding: "2px 6px", borderRadius: "4px" }}>Date, StartTime, EndTime, Duration</code>
+          </p>
+          <div style={{ display: "flex", gap: "1rem" }}>
+            <label style={{ 
+              display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem",
+              padding: "1rem", border: "1px dashed rgba(255,255,255,0.3)", borderRadius: "0.5rem",
+              cursor: "pointer", color: "white", fontSize: "0.9rem", fontWeight: 600,
+              background: "rgba(255,255,255,0.02)", transition: "all 0.2s", flex: 1
+            }} className="hover:bg-white/5">
+              <Upload size={16} /> Choose Excel File
+              <input 
+                type="file" 
+                accept=".xlsx,.xls,.csv" 
+                onChange={handleFileUpload} 
+                style={{ display: "none" }} 
+              />
+            </label>
+            <a 
+              href="/templates/roster_template.csv" 
+              download 
+              style={{ 
+                display: "flex", alignItems: "center", justifyContent: "center",
+                padding: "1rem", borderRadius: "0.5rem", background: "rgba(41, 163, 245, 0.1)",
+                color: "#29a3f5", fontSize: "0.85rem", fontWeight: 600, textDecoration: "none",
+                border: "1px solid rgba(41, 163, 245, 0.2)"
+              }}
+            >
+              Download Template
+            </a>
+          </div>
+        </div>
       </div>
 
       {/* Slots List */}

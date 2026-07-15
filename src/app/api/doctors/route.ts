@@ -33,13 +33,28 @@ export async function GET(request: NextRequest) {
 
     // Postgres JSON array search using string_to_array / array_contains or ILIKE on cast
     // Using Prisma's string_contains on JSON cast is not supported natively — use raw filter
+    // Alternatively, Prisma now allows `array_contains` on Json fields in some PG setups, 
+    // but the safest approach without raw SQL is stringification or using the `path` feature.
     const specFilter = specialization || search;
     if (specFilter) {
+      // In Prisma, searching inside a JSON array of strings can be done using array_contains if typed properly, 
+      // but if Prisma schema is just `Json`, we rely on OR-ing fields that might match.
       where.OR = [
         { user: { name: { contains: specFilter, mode: "insensitive" } } },
         { about: { contains: specFilter, mode: "insensitive" } },
         { city: { contains: specFilter, mode: "insensitive" } },
+        // Prisma PG allows path/string_contains on Json using array_contains (depending on client version).
+        // Since it's raw JSON, we can do a contains on the stringified JSON.
+        { specializations: { array_contains: specFilter } },
+        { services: { array_contains: specFilter } },
+        { keywords: { array_contains: specFilter } },
       ];
+    }
+    
+    // Allow filtering by gender directly if provided in the URL in the future
+    const genderStr = searchParams.get("gender");
+    if (genderStr) {
+       where.gender = genderStr;
     }
 
     const today = new Date();

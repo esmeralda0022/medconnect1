@@ -130,6 +130,23 @@ export default function HospitalDoctorsPage() {
                   </div>
                   <span style={{ fontSize: "1.1rem", fontWeight: 800, color: "white" }}>{doc.totalAppointments || 0}</span>
                 </div>
+
+                <div style={{ display: "flex", gap: "1rem", marginTop: "1rem" }}>
+                  <Link 
+                    href={`/dashboard/hospital/doctors/${doc.id}/edit`}
+                    style={{ flex: 1, padding: "0.6rem", textAlign: "center", background: "rgba(255,255,255,0.05)", color: "white", borderRadius: "0.5rem", fontSize: "0.85rem", fontWeight: 600, textDecoration: "none", transition: "background 0.2s" }}
+                    className="hover:bg-white/10"
+                  >
+                    Edit Profile
+                  </Link>
+                  <Link 
+                    href={`/dashboard/hospital/doctors/${doc.id}/slots`}
+                    style={{ flex: 1, padding: "0.6rem", textAlign: "center", background: "rgba(41,163,245,0.1)", color: "#29a3f5", borderRadius: "0.5rem", fontSize: "0.85rem", fontWeight: 600, textDecoration: "none", transition: "background 0.2s" }}
+                    className="hover:bg-blue-500/20"
+                  >
+                    Manage Slots
+                  </Link>
+                </div>
               </div>
             ))}
           </div>

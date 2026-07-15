@@ -25,6 +25,15 @@ export async function GET(request: NextRequest) {
       if (!profile) return NextResponse.json({ data: [] });
       where.doctorId = profile.id;
     } else {
+      // Validate hospital admin access to this doctor
+      const authUser = getAuthUserFromRequest(request);
+      if (authUser?.role === "HOSPITAL") {
+        const hospital = await db.hospitalProfile.findUnique({ where: { userId: authUser.userId } });
+        const doctor = await db.doctorProfile.findUnique({ where: { id: doctorId } });
+        if (!hospital || !doctor || doctor.hospitalId !== hospital.id) {
+           return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+      }
       where.doctorId = doctorId;
     }
 
@@ -57,14 +66,27 @@ export async function POST(request: NextRequest) {
     const parsed = CreateSlotsSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
-    const { date, slots } = parsed.data;
+    const { date, slots, doctorId } = parsed.data as any; // Allow optional doctorId passing
+
+    let targetDoctorId = profile?.id;
+    if (authUser.role === "HOSPITAL" && doctorId) {
+       const hospital = await db.hospitalProfile.findUnique({ where: { userId: authUser.userId } });
+       const doctor = await db.doctorProfile.findUnique({ where: { id: doctorId } });
+       if (!hospital || !doctor || doctor.hospitalId !== hospital.id) {
+           return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+       }
+       targetDoctorId = doctorId;
+    }
+
+    if (!targetDoctorId) return NextResponse.json({ error: "Doctor target not found" }, { status: 400 });
+
     const slotDate = new Date(date);
 
     const created = await db.doctorSlot.createMany({
-      data: slots.map((s) => {
+      data: slots.map((s: any) => {
         const [sh, sm] = s.startTime.split(":").map(Number);
         const [eh, em] = s.endTime.split(":").map(Number);
-        return { doctorId: profile.id, date: slotDate, startTime: s.startTime, endTime: s.endTime, duration: (eh * 60 + em) - (sh * 60 + sm), isAvailable: true };
+        return { doctorId: targetDoctorId, date: slotDate, startTime: s.startTime, endTime: s.endTime, duration: (eh * 60 + em) - (sh * 60 + sm), isAvailable: true };
       }),
     });
 
@@ -85,7 +107,14 @@ export async function DELETE(request: NextRequest) {
 
     const slot = await db.doctorSlot.findUnique({ where: { id }, include: { doctor: { include: { user: true } } } });
     if (!slot) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    if (slot.doctor.userId !== authUser.userId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    
+    let isAllowed = slot.doctor.userId === authUser.userId;
+    if (authUser.role === "HOSPITAL") {
+       const hospital = await db.hospitalProfile.findUnique({ where: { userId: authUser.userId } });
+       if (hospital && slot.doctor.hospitalId === hospital.id) isAllowed = true;
+    }
+
+    if (!isAllowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     if (!slot.isAvailable) return NextResponse.json({ error: "Cannot delete a booked slot" }, { status: 400 });
 
     await db.doctorSlot.delete({ where: { id } });
